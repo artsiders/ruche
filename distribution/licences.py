@@ -50,6 +50,8 @@ for p in packages:
 for p in missing:
     if "MIT" in p["license"]:
         body = MIT
+    elif p["license"] == "BSL-1.0":
+        body = open(os.path.join(os.path.dirname(__file__), "BSL-1.0.txt"), encoding="utf-8").read().strip()
     else:
         assert p["license"].startswith("Apache-2.0"), f"licence à ajouter à la main : {p['name']} {p['license']}"
         body = "Licensed under the Apache License, Version 2.0. Its full text appears in this file."
