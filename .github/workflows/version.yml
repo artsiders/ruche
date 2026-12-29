@@ -6,6 +6,14 @@ permissions:
   contents: read
 
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.96.0 --profile minimal
+      - run: cargo +1.96.0 test --locked --workspace
+
   archive:
     runs-on: ubuntu-latest
     container: ubuntu:22.04   # glibc 2.35 : marche aussi sur les Linux plus récents
@@ -27,7 +35,7 @@ jobs:
           if-no-files-found: error
 
   brouillon:
-    needs: archive
+    needs: [tests, archive]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Teste, compile et range Ruche dans une archive prête à distribuer.
+# Compile et range Ruche dans une archive prête à distribuer.
 # À lancer sur le plus ancien Linux visé : le programme demande au moins la glibc de cette machine.
 #   distribution/archive-linux.sh DOSSIER_DE_SORTIE
 set -euo pipefail
@@ -11,7 +11,6 @@ cargo_home="${CARGO_HOME:-$HOME/.cargo}"
 # Aucun chemin de la machine de compilation dans les programmes.
 export RUSTFLAGS="--remap-path-prefix=$PWD=/ruche --remap-path-prefix=$cargo_home=/cargo --remap-path-prefix=$HOME=/home"
 
-cargo test --locked --workspace
 cargo build --locked --release
 
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
