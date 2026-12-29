@@ -6,7 +6,8 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
-use windows_sys::Win32::Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION};
+use windows_sys::Win32::Foundation::{ERROR_LOCK_VIOLATION, ERROR_SHARING_VIOLATION, HANDLE_FLAG_INHERIT, SetHandleInformation};
+use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE};
 use windows_sys::Win32::System::RestartManager::{RmEndSession, RmRegisterResources, RmShutdown, RmStartSession};
 
 /// Nom donné par Windows au paquet de Claude Desktop, identique partout.
@@ -83,6 +84,11 @@ pub fn launch(instance: &Instance, link: Option<&str>) -> io::Result<()> {
         let mut arg = std::ffi::OsString::from("--user-data-dir=");
         arg.push(&instance.data_dir);
         cmd.arg(arg);
+    }
+    // Sinon Claude garderait ouverte la sortie de `ruche launch`, et qui la lit attendrait sa fermeture.
+    for name in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        // SAFETY: change une option de nos propres sorties ; sans sortie, l'appel échoue sans effet.
+        unsafe { SetHandleInformation(GetStdHandle(name), HANDLE_FLAG_INHERIT, 0) };
     }
     cmd.args(link).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(drop)
 }

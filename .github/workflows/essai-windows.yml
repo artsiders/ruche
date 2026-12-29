@@ -47,6 +47,7 @@ jobs:
         with:
           name: ruche-exe
       - run: ./distribution/windows/essai.ps1 ruche.exe
+        timeout-minutes: 7
       - uses: actions/upload-artifact@v7
         if: always()
         with:

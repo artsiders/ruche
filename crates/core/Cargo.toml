@@ -16,7 +16,7 @@ sha2 = "0.10"
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_RestartManager"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_RestartManager"] }
 rfd = { version = "0.17", default-features = false }
 
 [dev-dependencies]
