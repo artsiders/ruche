@@ -114,11 +114,15 @@ pub fn close(instance: &Instance) -> io::Result<()> {
 
 // ------------------------------------------------------------------ raccourcis du système
 
+/// Raccourci fourni par le paquet .deb ou .rpm.
+const PACKAGED: &str = "/usr/share/applications/ruche.desktop";
+
 /// Programme installé, sinon celui qui tourne.
 fn program(name: &str) -> PathBuf {
-    let installed = super::home().join(".local/bin").join(name);
-    if installed.exists() {
-        return installed;
+    for dir in [super::home().join(".local/bin"), "/usr/bin".into()] {
+        if dir.join(name).exists() {
+            return dir.join(name);
+        }
     }
     std::env::current_exe().map(|p| p.with_file_name(name)).unwrap_or_else(|_| name.into())
 }
@@ -163,10 +167,11 @@ fn write_shortcut(i: &Instance) -> io::Result<()> {
     write_atomic(&icons().join(format!("{name}.svg")), icon(i).as_bytes())?;
     let (run, id, class) = (quoted(&program("ruche")), &i.id, &i.class);
     let label = i.label.replace('\\', "\\\\");
+    let path = program("ruche").display().to_string();
     let entry = format!(
         "[Desktop Entry]\nType=Application\nName={label}\nGenericName=Assistant IA\n\
          Comment=Claude Desktop, instance gérée par Ruche\nKeywords=AI;Claude;Chat;Code;{id};\n\
-         Exec={run} launch {id} %U\nIcon={name}\nStartupNotify=true\nStartupWMClass={class}\n\
+         Exec={run} launch {id} %U\nTryExec={path}\nIcon={name}\nStartupNotify=true\nStartupWMClass={class}\n\
          SingleMainWindow=true\nCategories=Utility;Development;\nActions=NewChat;NewCode;Continue;Backup;Hub;\n\n\
          [Desktop Action NewChat]\nName=Nouvelle conversation\n\
          Exec={run} launch {id} \"claude://claude.ai/new?surface=chat&source=desktop_action\"\n\n\
@@ -206,6 +211,10 @@ pub fn install() -> io::Result<()> {
     for i in instances::load() {
         write_shortcut(&i)?;
     }
+    if program("ruche").starts_with("/usr") && Path::new(PACKAGED).exists() {
+        refresh_menus();
+        return Ok(()); // le raccourci de Ruche vient du paquet
+    }
     let (file, _) = shortcut(None);
     let run = quoted(&program("ruche"));
     let entry = format!(
@@ -217,6 +226,16 @@ pub fn install() -> io::Result<()> {
     write_atomic(&file, entry.as_bytes())?;
     refresh_menus();
     Ok(())
+}
+
+/// Un paquet ne touche à aucun dossier personnel : Ruche se prépare à sa première ouverture.
+pub fn first_run() -> io::Result<()> {
+    if config_dir().join("settings.json").exists() || !program("ruche").starts_with("/usr") {
+        return Ok(());
+    }
+    install()?;
+    crate::Settings { tray: true, ..Default::default() }.save()?;
+    set_tray(true)
 }
 
 fn refresh_menus() {
@@ -235,8 +254,9 @@ pub fn set_tray(on: bool) -> io::Result<()> {
         return remove(&file);
     }
     let entry = format!(
-        "[Desktop Entry]\nType=Application\nName=Ruche (barre du haut)\nExec={}\nIcon=ruche\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n",
-        quoted(&program("ruche-tray"))
+        "[Desktop Entry]\nType=Application\nName=Ruche (barre du haut)\nExec={}\nTryExec={}\nIcon=ruche\nX-GNOME-Autostart-enabled=true\nNoDisplay=true\n",
+        quoted(&program("ruche-tray")),
+        program("ruche-tray").display()
     );
     write_atomic(&file, entry.as_bytes())?;
     detach(&mut Command::new(program("ruche-tray")))
@@ -258,8 +278,9 @@ pub fn schedule_backups(hours: u32) -> io::Result<()> {
         return systemctl(&["daemon-reload"]);
     }
     let unit = format!(
-        "[Unit]\nDescription=Ruche, sauvegarde des instances Claude\n[Service]\nType=oneshot\nNice=19\n\
+        "[Unit]\nDescription=Ruche, sauvegarde des instances Claude\nConditionFileIsExecutable={}\n[Service]\nType=oneshot\nNice=19\n\
          IOSchedulingClass=idle\nExecStart={} backup --auto\n",
+        program("ruche").display(),
         quoted(&program("ruche"))
     );
     write_atomic(&service, unit.as_bytes())?;

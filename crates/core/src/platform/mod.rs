@@ -17,7 +17,7 @@ pub use imp::{
     set_tray, sync,
 };
 #[cfg(target_os = "linux")]
-pub use imp::{app_id, install, launch_command};
+pub use imp::{app_id, first_run, install, launch_command};
 
 /// Dossier des sauvegardes, commun à toutes les instances.
 pub fn backups_dir() -> PathBuf {

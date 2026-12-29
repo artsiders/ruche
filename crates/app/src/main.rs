@@ -94,6 +94,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(listener) = single::acquire(new_instance) else { return Ok(()) };
     #[cfg(feature = "headless")]
     let screen = headless::install();
+    #[cfg(all(target_os = "linux", not(feature = "headless")))]
+    if let Err(e) = platform::first_run() {
+        eprintln!("Préparation de Ruche : {e}");
+    }
 
     let app = App::new()?;
     #[cfg(not(feature = "headless"))]

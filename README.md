@@ -15,10 +15,7 @@ Créé par [Salim](https://salim.altplus.dev/).
 ## Installer (Linux)
 
 Il faut Claude Desktop et un Linux 64 bits (Ubuntu 22.04 ou plus récent, ou équivalent).
-Télécharge `ruche-linux-x86_64.tar.gz` dans les [versions publiées](https://github.com/artsiders/ruche/releases), puis :
-
-    tar xzf ruche-linux-x86_64.tar.gz
-    ./ruche-*-linux-x86_64/installer-linux.sh
+Télécharge le `.deb`, le `.rpm` ou l'archive sur [ruche.altplus.dev/telecharger](https://ruche.altplus.dev/telecharger).
 
 Ou depuis le code source, avec [Rust](https://rustup.rs) :
 

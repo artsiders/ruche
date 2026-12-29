@@ -1,16 +1,13 @@
-Première version de Ruche, pour Linux 64 bits (Ubuntu 22.04 ou plus récent, et les autres Linux du même âge).
+Ruche s'installe maintenant d'un double-clic sur Ubuntu, Debian, Mint et Fedora.
 
-- Ouvrir plusieurs comptes Claude Desktop en même temps, chacun dans sa fenêtre.
-- Chercher, lire et exporter les chats Claude Code de tous les comptes.
-- Sauvegarder automatiquement, et restaurer sans rien remplacer.
+**Le plus simple : [ruche.altplus.dev/telecharger](https://ruche.altplus.dev/telecharger)**
 
-## Installer
+| Ton Linux | Fichier |
+|---|---|
+| Ubuntu 22.04, Debian 12, Mint 21 ou plus récent | `ruche-linux-x86_64.deb` |
+| Fedora | `ruche-linux-x86_64.rpm` |
+| Un autre Linux 64 bits | `ruche-linux-x86_64.tar.gz` |
 
-Il faut [Claude Desktop](https://claude.ai/download). Télécharge `ruche-linux-x86_64.tar.gz`, puis :
-
-    tar xzf ruche-linux-x86_64.tar.gz
-    ./ruche-*-linux-x86_64/installer-linux.sh
-
-Pas besoin de mot de passe administrateur. Pour vérifier le fichier : `sha256sum -c ruche-linux-x86_64.tar.gz.sha256`.
+Il faut [Claude Desktop](https://claude.ai/download). Pour vérifier les fichiers : `sha256sum -c SHA256SUMS --ignore-missing`.
 
 Projet indépendant, sans lien avec Anthropic.

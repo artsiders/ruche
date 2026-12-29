@@ -22,7 +22,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - run: apt-get update -q && apt-get install -qy --no-install-recommends ca-certificates curl gcc libc6-dev python3
+      - run: apt-get update -q && apt-get install -qy --no-install-recommends ca-certificates curl gcc libc6-dev python3 rpm
       - uses: actions/checkout@v7
       - run: |
           curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.96.0
@@ -48,7 +48,7 @@ jobs:
           name: linux
           path: sortie
       - run: |
-          (cd sortie && sha256sum -c ruche-linux-x86_64.tar.gz.sha256)
+          (cd sortie && sha256sum -c SHA256SUMS)
           version="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
           # Remplace le brouillon précédent, mais jamais une version déjà publiée.
           if draft="$(gh release view "$version" --json isDraft --jq .isDraft 2>/dev/null)"; then
