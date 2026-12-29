@@ -1,7 +1,10 @@
 # Essaie Ruche avec le vrai Claude Desktop, sur un Windows neuf et sans compte.
-#   essai.ps1 CHEMIN\ruche.exe
-param([string]$ruche)
-$ruche = (Resolve-Path $ruche).Path
+#   essai.ps1 CHEMIN\ruche-windows-x86_64.exe
+param([string]$installateur)
+$installateur = (Resolve-Path $installateur).Path
+$ruche = "$env:LOCALAPPDATA\Programs\Ruche\ruche.exe"
+$menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Ruche.lnk"
+function Installe { (Start-Process $installateur '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait).ExitCode }
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force sortie | Out-Null
 $script:echecs = 0
@@ -20,6 +23,11 @@ function Photo($nom) {
 curl.exe -sSL -o Claude.msix https://claude.ai/api/desktop/win32/x64/msix/latest/redirect
 Add-AppxPackage -Path Claude.msix
 "Claude $((Get-AppxPackage -Name Claude).Version)"
+
+"--- installation"
+Verifie 'installe sans erreur' ((Installe) -eq 0)
+Verifie 'programme et raccourci présents' ((Test-Path $ruche) -and (Test-Path $menu))
+Ruche --version
 
 "--- comptes"
 Verifie 'crée Perso' ((Ruche new Perso) -eq 'perso')
@@ -44,8 +52,8 @@ $r = Ruche backup; $r
 Verifie 'sauvegarde terminée' ($r -match 'Sauvegarde terminée')
 Remove-Item "$d\local_1.json"
 $s = ((Ruche backups) -split "`n" | Where-Object { $_ -match ' perso ' } | Select-Object -First 1) -replace '^\S+ \S+\s+\S+\s+', ''
-Ruche restore $s.Trim()
-Verifie 'restauration' (Test-Path "$d\local_1.json")
+$r = Ruche restore $s.Trim(); $r
+Verifie 'refuse de restaurer un compte ouvert' (($r -match 'Ferme d') -and -not (Test-Path "$d\local_1.json"))
 
 "--- sauvegarde automatique"
 Ruche settings backup=3
@@ -64,6 +72,9 @@ Verifie "ferme perso en $([int]$sw.Elapsed.TotalSeconds) s" (-not (Ouverte perso
 Verifie 'plus aucun processus de perso' (Attends 5 { (Processus perso) -eq 0 })
 Verifie 'les autres restent ouverts' ((Ouverte claude) -and (Ouverte travail))
 
+Ruche restore $s.Trim()
+Verifie 'restaure le compte fermé' (Test-Path "$d\local_1.json")
+
 "--- fenêtre de Ruche"
 $p = Start-Process $ruche -PassThru; Start-Sleep 5
 Verifie "fenêtre ouverte, $([int]($p.WorkingSet64/1MB)) Mo" (-not $p.HasExited)
@@ -72,12 +83,24 @@ $q = Start-Process $ruche -PassThru; Start-Sleep 3
 Verifie 'une seule fenêtre à la fois' ($q.HasExited -and -not $p.HasExited)
 $n = Start-Process $ruche '--new' -PassThru; Start-Sleep 3
 Photo '3-nouvelle-instance'
-Stop-Process $p
+
+"--- mise à jour pendant que Ruche est ouverte"
+Ruche settings backup=3
+Verifie 'installe par-dessus' ((Installe) -eq 0)
+Verifie 'Ruche fermée proprement' ($p.HasExited)
+Verifie 'comptes et réglages gardés' (((Ruche list) -match 'travail') -and [bool](Get-ScheduledTask -TaskName 'Ruche, sauvegarde automatique' -ErrorAction SilentlyContinue))
 
 "--- écran de connexion"
 Ruche close claude; Ruche close travail; Ruche launch perso; Start-Sleep 12
 $h = (Get-Process claude, claude-desktop -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1)
 (New-Object -ComObject WScript.Shell).AppActivate($h.Id) | Out-Null; [System.Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep 1; Photo '4-avant'
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep 8; Photo '5-connexion'
+Ruche close perso
+
+"--- désinstallation"
+Start-Process "$env:LOCALAPPDATA\Programs\Ruche\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait; Start-Sleep 3
+Verifie 'programme et raccourci retirés' (-not (Test-Path $ruche) -and -not (Test-Path $menu))
+Verifie 'tâche retirée avec Ruche' (-not (Get-ScheduledTask -TaskName 'Ruche, sauvegarde automatique' -ErrorAction SilentlyContinue))
+Verifie 'réglages et chats gardés' ((Test-Path "$env:APPDATA\Ruche") -and (Test-Path "$d\local_1.json"))
 "$script:echecs échec(s)"
 exit $script:echecs

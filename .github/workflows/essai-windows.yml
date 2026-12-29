@@ -33,10 +33,26 @@ jobs:
       - run: cargo build --locked --release -p ruche
         env:
           RUSTFLAGS: -Ctarget-feature=+crt-static
+      - name: Installateur
+        shell: pwsh
+        env:
+          PYTHONUTF8: 1
+        run: |
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Force sortie | Out-Null
+          Copy-Item target/release/ruche.exe sortie
+          python distribution/licences.py x86_64-pc-windows-msvc | Out-File -Encoding utf8 sortie/LICENCES-TIERCES.txt
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          & $iscc /Qp "/DVersion=$version" distribution/windows/ruche.iss
+          Get-ChildItem sortie | Select-Object Name, Length
+          (Get-FileHash sortie/ruche-windows-x86_64.exe).Hash
       - uses: actions/upload-artifact@v7
         with:
-          name: ruche-exe
-          path: target/release/ruche.exe
+          name: installateur
+          path: sortie/ruche-windows-x86_64.exe
+          if-no-files-found: error
   essai:
     needs: compile
     runs-on: windows-latest
@@ -45,8 +61,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: ruche-exe
-      - run: ./distribution/windows/essai.ps1 ruche.exe
+          name: installateur
+      - run: ./distribution/windows/essai.ps1 ruche-windows-x86_64.exe
         timeout-minutes: 7
       - uses: actions/upload-artifact@v7
         if: always()
