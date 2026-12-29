@@ -247,6 +247,9 @@ pub fn schedule_backups(hours: u32) -> io::Result<()> {
     let dir = super::home().join(".config/systemd/user");
     let (service, timer) = (dir.join("ruche-backup.service"), dir.join("ruche-backup.timer"));
     if hours == 0 {
+        if !timer.exists() && !service.exists() {
+            return Ok(()); // rien à arrêter : marche aussi sans systemd
+        }
         if timer.exists() {
             systemctl(&["disable", "--now", "ruche-backup.timer"])?;
         }
@@ -271,7 +274,8 @@ pub fn schedule_backups(hours: u32) -> io::Result<()> {
 }
 
 fn systemctl(args: &[&str]) -> io::Result<()> {
-    let out = Command::new("systemctl").arg("--user").args(args).stdin(Stdio::null()).output()?;
+    let out = Command::new("systemctl").arg("--user").args(args).stdin(Stdio::null()).output();
+    let out = out.map_err(|_| io::Error::other("Les sauvegardes automatiques ont besoin de systemd, absent de ce Linux"))?;
     if out.status.success() {
         return Ok(());
     }

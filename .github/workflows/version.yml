@@ -50,4 +50,9 @@ jobs:
       - run: |
           (cd sortie && sha256sum -c ruche-linux-x86_64.tar.gz.sha256)
           version="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          # Remplace le brouillon précédent, mais jamais une version déjà publiée.
+          if draft="$(gh release view "$version" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            [ "$draft" = true ] || { echo "$version est déjà publiée : change la version dans Cargo.toml."; exit 1; }
+            gh release delete "$version" --yes
+          fi
           gh release create "$version" sortie/* --draft --target "$GITHUB_SHA" --title "Ruche ${version#v}" --notes-file distribution/NOTES.md
