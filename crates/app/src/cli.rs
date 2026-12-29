@@ -8,6 +8,9 @@ const HELP: &str = "Ruche
   ruche                       ouvre la fenêtre
   ruche --new                 ouvre la fenêtre sur « Nouvelle instance »
   ruche launch <id> [lien]    ouvre une instance
+  ruche list                  liste les instances
+  ruche new <nom>             crée une instance
+  ruche close <id>            ferme une instance
   ruche backup [id]           sauvegarde une instance, ou toutes
   ruche backups               liste les sauvegardes
   ruche restore <fichier>     remet les fichiers manquants, sans rien remplacer
@@ -21,6 +24,16 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         ["launch", id, ref links @ ..] => {
             use std::os::unix::process::CommandExt;
             Err(platform::launch_command(&find(id)?, links)?.exec().into())
+        }
+        #[cfg(not(target_os = "linux"))]
+        ["launch", id, ref links @ ..] => Ok(platform::launch(&find(id)?, links.first().copied())?),
+        ["close", id] => Ok(platform::close(&find(id)?)?),
+        ["new", label] => platform::create(label, "", (0x2F, 0x85, 0x5A)).map(|i| println!("{}", i.id)).map_err(Into::into),
+        ["list"] => {
+            for i in instances::load() {
+                println!("{}  {}  {}", i.id, if i.is_running() { "ouverte" } else { "fermée" }, i.data_dir.display());
+            }
+            Ok(())
         }
         ["backup", "--auto"] => backup::backup(&instances::load(), Kind::Auto).map(|r| println!("{}", describe(&r))).map_err(Into::into),
         ["backup"] => backup::backup(&instances::load(), Kind::Manual).map(|r| println!("{}", describe(&r))).map_err(Into::into),

@@ -139,22 +139,31 @@ fn slug(label: &str) -> String {
 /// Format : id | libellé | XDG_CONFIG_HOME | dossiers Claude Code (:) | classe | couleur | texte
 fn parse_conf(text: &str, home: &Path) -> Vec<Instance> {
     let home_str = home.to_string_lossy();
-    let expand = |s: &str| PathBuf::from(s.replace("$HOME", &home_str));
+    // `C:\\…` contient déjà deux-points.
+    let separator = if cfg!(windows) { ';' } else { ':' };
+    let expand = |s: &str| {
+        let path = s.replace("$HOME", &home_str);
+        PathBuf::from(if cfg!(windows) { path.replace('/', "\\") } else { path })
+    };
     text.lines()
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .filter_map(|line| {
             let f: Vec<&str> = line.split('|').map(str::trim).collect();
             let [id, label, xdg, cli, class, color, initials] = f[..] else { return None };
-            let base = if xdg.is_empty() { home.join(".config") } else { expand(xdg) };
+            let data_dir = match xdg {
+                "" if cfg!(target_os = "linux") => home.join(".config/Claude"),
+                "" => platform::claude_data_dir(),
+                base => expand(base).join("Claude"),
+            };
             Some(Instance {
                 id: id.into(),
                 label: label.into(),
                 color: parse_color(color).unwrap_or((0x4A, 0x55, 0x68)),
                 initials: initials.into(),
                 class: class.into(),
-                data_dir: base.join("Claude"),
-                claude_dirs: cli.split(':').filter(|s| !s.is_empty()).map(expand).collect(),
+                data_dir,
+                claude_dirs: cli.split(separator).filter(|s| !s.is_empty()).map(expand).collect(),
             })
         })
         .collect()
@@ -170,6 +179,16 @@ mod tests {
     use super::*;
 
     #[test]
+    #[cfg(windows)]
+    fn reads_windows_folders() {
+        let v = parse_conf("a|A|$HOME/.config-claude-a|C:\\x;$HOME/.b|c|#2F855A|A\nd|D||||#2F855A|D\n", Path::new("C:\\Users\\Lea"));
+        assert_eq!(v[0].data_dir.as_os_str(), "C:\\Users\\Lea\\.config-claude-a\\Claude");
+        assert_eq!(v[0].claude_dirs, [Path::new("C:\\x"), Path::new("C:\\Users\\Lea\\.b")]);
+        assert_eq!(v[1].data_dir, platform::claude_data_dir());
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
     fn reads_hub_profiles() {
         let conf = "# commentaire\n\nperso|Claude Perso|$HOME/.config-p|$HOME/.a:$HOME/.b|cls|#2F855A|P\n\
                     def|Défaut||||oops|D\ncassé|ligne\n";

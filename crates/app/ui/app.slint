@@ -166,6 +166,7 @@ export component App inherits Window {
     in property <bool> preview-loading;
     in property <bool> busy;
     in property <bool> can-manage;
+    in property <bool> has-tray;
     in property <string> toast;
     in property <bool> toast-has-path;
     in property <[color]> palette;
@@ -596,11 +597,13 @@ export component App inherits Window {
                             Btn { text: "Changer"; clicked => { root.choose-export-dir(); } }
                         }
                         if root.can-manage: VerticalLayout {
-                            Rectangle { height: 1px; background: Theme.line; }
-                            SettingRow {
-                                title: "Icône dans la barre du haut";
-                                hint: "Pour ouvrir une instance en un clic";
-                                Toggle { label: "Icône dans la barre du haut"; on: root.prefs.tray; toggled => { root.prefs.tray = !root.prefs.tray; root.prefs-changed(); } }
+                            if root.has-tray: VerticalLayout {
+                                Rectangle { height: 1px; background: Theme.line; }
+                                SettingRow {
+                                    title: "Icône dans la barre du haut";
+                                    hint: "Pour ouvrir une instance en un clic";
+                                    Toggle { label: "Icône dans la barre du haut"; on: root.prefs.tray; toggled => { root.prefs.tray = !root.prefs.tray; root.prefs-changed(); } }
+                                }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
                             SettingRow {

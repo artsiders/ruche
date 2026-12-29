@@ -29,6 +29,10 @@ pub fn downloads_override() -> Option<PathBuf> {
     None
 }
 
+pub fn has_tray() -> bool {
+    false
+}
+
 pub fn can_manage() -> bool {
     false
 }

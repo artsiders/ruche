@@ -83,6 +83,12 @@ impl State {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| !a.starts_with("--new")) {
+        // SAFETY: rattache seulement les messages au terminal d'où part la commande, s'il existe.
+        #[cfg(windows)]
+        unsafe {
+            use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
         if let Err(e) = cli::run(&args) {
             eprintln!("{e}");
             std::process::exit(1);
@@ -110,6 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.set_palette(model(PALETTE.map(tint).to_vec()));
     app.set_version(env!("CARGO_PKG_VERSION").into());
     app.set_can_manage(platform::can_manage());
+    app.set_has_tray(platform::has_tray());
     app.set_creating(new_instance && platform::can_manage());
     let state = STATE.with(Rc::clone);
     state.borrow_mut().settings = Settings::load();
