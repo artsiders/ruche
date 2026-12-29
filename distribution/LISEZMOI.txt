@@ -1,0 +1,12 @@
+Ruche : plusieurs comptes Claude Desktop ouverts en même temps.
+
+Installer ou mettre à jour, sans mot de passe administrateur :
+
+    ./installer-linux.sh
+
+Ruche s'installe seulement pour toi, dans ~/.local, puis apparaît dans le menu des applications.
+Il faut Claude Desktop, et un Linux 64 bits aussi récent qu'Ubuntu 22.04 (glibc 2.35).
+
+Code source et aide : https://github.com/artsiders/ruche
+Ruche est sous licence MIT (LICENSE). Bibliothèques utilisées : LICENCES-TIERCES.txt.
+Projet indépendant, sans lien avec Anthropic. Claude est une marque d'Anthropic.

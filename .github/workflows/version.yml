@@ -1,0 +1,45 @@
+# Compile la version Linux et prépare un brouillon de publication.
+# Rien n'est public tant que le brouillon n'est pas publié à la main, dans l'onglet Releases.
+name: Version Linux
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04   # glibc 2.35 : marche aussi sur les Linux plus récents
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: apt-get update -q && apt-get install -qy --no-install-recommends ca-certificates curl gcc libc6-dev python3
+      - uses: actions/checkout@v7
+      - run: |
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.96.0
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: distribution/archive-linux.sh sortie
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: sortie
+          if-no-files-found: error
+
+  brouillon:
+    needs: archive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux
+          path: sortie
+      - run: |
+          (cd sortie && sha256sum -c ruche-linux-x86_64.tar.gz.sha256)
+          version="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          gh release create "$version" sortie/* --draft --target "$GITHUB_SHA" --title "Ruche ${version#v}" --notes-file distribution/NOTES.md

@@ -43,9 +43,13 @@ if [ "${1:-}" = "--retour" ]; then
   exit
 fi
 
+# Archive téléchargée : les programmes sont à côté. Code source : ils sont dans target/release.
+from="$here"; icon="$here/ruche.svg"
+if [ -f "$here/Cargo.toml" ]; then from="$here/target/release"; icon="$here/crates/app/ui/icons/app.svg"; fi
 for f in ruche ruche-tray; do
-  [ -x "$here/target/release/$f" ] || { echo "Compile d'abord : cargo build --release"; exit 1; }
+  [ -x "$from/$f" ] || { echo "Il manque $from/$f. Avec le code source, compile d'abord : cargo build --release"; exit 1; }
 done
+"$from/ruche" --help >/dev/null || { echo "Ce Linux est trop ancien, ou n'est pas en 64 bits (x86_64)."; exit 1; }
 mkdir -p "$bin" "$icons" "$conf"
 
 first=0; [ -f "$conf/settings.json" ] || first=1
@@ -62,8 +66,8 @@ if [ $from_hub = 1 ] && [ ! -d "$saved" ]; then
 fi
 
 stop_ui
-install -m755 "$here"/target/release/{ruche,ruche-tray} "$bin/"
-cp "$here/crates/app/ui/icons/app.svg" "$icons/ruche.svg"
+install -m755 "$from"/{ruche,ruche-tray} "$bin/"
+cp "$icon" "$icons/ruche.svg"
 "$bin/ruche" install
 
 if [ $from_hub = 1 ]; then
@@ -83,5 +87,6 @@ sleep 0.3
 systemctl --user disable --now claude-hub-backup.timer >/dev/null 2>&1 || true
 rm -f "$autostart/claude-hub-tray.desktop"
 if grep -q '"tray": true' "$conf/settings.json"; then start_tray "$bin/ruche-tray"; fi
-echo "Ruche est installée."
+echo "Ruche est installée : ouvre-la depuis le menu des applications."
+command -v claude-desktop >/dev/null || [ -x /usr/bin/claude-desktop ] || echo "Claude Desktop n'a pas été trouvé : installe-le pour ouvrir tes comptes."
 [ -d "$saved" ] && echo "Pour remettre l'ancien Claude Hub : $here/installer-linux.sh --retour" || true

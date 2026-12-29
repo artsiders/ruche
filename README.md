@@ -14,7 +14,13 @@ Créé par [Salim](https://salim.altplus.dev/).
 
 ## Installer (Linux)
 
-Il faut [Rust](https://rustup.rs) et Claude Desktop.
+Il faut Claude Desktop et un Linux 64 bits (Ubuntu 22.04 ou plus récent, ou équivalent).
+Télécharge `ruche-linux-x86_64.tar.gz` dans les [versions publiées](https://github.com/artsiders/ruche/releases), puis :
+
+    tar xzf ruche-linux-x86_64.tar.gz
+    ./ruche-*-linux-x86_64/installer-linux.sh
+
+Ou depuis le code source, avec [Rust](https://rustup.rs) :
 
     cargo build --release
     ./installer-linux.sh
@@ -38,6 +44,7 @@ Pour relire une sauvegarde sans Ruche :
 | `crates/core/src/platform` | Seule partie propre à chaque système. |
 | `crates/app` | Fenêtre et commandes. |
 | `crates/tray` | Icône de la barre, programme séparé et minuscule (Linux). |
+| `distribution` | Archive à télécharger, compilée par GitHub (action « Version Linux »). |
 
     cargo test
     RUCHE_SCRIPT="wait 1500; click 440 130; shot /tmp/a.png" cargo run --profile apercu -p ruche --features headless
