@@ -40,9 +40,9 @@ pub fn config_dir() -> PathBuf {
     folder("APPDATA", "AppData\\Roaming").join("Ruche")
 }
 
-/// Chromium garde `lockfile` ouvert en exclusivité tant que l'app tourne.
+/// Tant que l'app tourne, Chromium garde `lockfile` ouvert : on peut le lire, mais pas y écrire.
 pub fn is_running(data_dir: &Path) -> bool {
-    std::fs::File::open(data_dir.join("lockfile")).is_err_and(|e| {
+    std::fs::OpenOptions::new().write(true).open(data_dir.join("lockfile")).is_err_and(|e| {
         matches!(e.raw_os_error(), Some(n) if n == ERROR_SHARING_VIOLATION as i32 || n == ERROR_LOCK_VIOLATION as i32)
     })
 }

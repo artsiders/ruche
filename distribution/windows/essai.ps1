@@ -57,8 +57,11 @@ Ruche settings backup=0
 Verifie 'tâche retirée' (-not (Get-ScheduledTask -TaskName 'Ruche, sauvegarde automatique' -ErrorAction SilentlyContinue))
 
 "--- fermeture"
+function Processus($id) { @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "config-claude-$id" -and $_.Name -match '^claude' }).Count }
+Verifie "perso tourne avant ($(Processus perso) processus)" ((Ouverte perso) -and (Processus perso) -gt 0)
 $sw = [Diagnostics.Stopwatch]::StartNew(); Ruche close perso
 Verifie "ferme perso en $([int]$sw.Elapsed.TotalSeconds) s" (-not (Ouverte perso))
+Verifie 'plus aucun processus de perso' (Attends 5 { (Processus perso) -eq 0 })
 Verifie 'les autres restent ouverts' ((Ouverte claude) -and (Ouverte travail))
 
 "--- fenêtre de Ruche"
