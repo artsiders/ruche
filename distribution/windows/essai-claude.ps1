@@ -32,17 +32,18 @@ Get-ChildItem -Recurse $p.InstallLocation -Filter *.exe | ForEach-Object { $_.Fu
 $exe = Get-ChildItem -Recurse $p.InstallLocation -Filter claude.exe | Where-Object FullName -match '\\app\\' | Select-Object -First 1 -Expand FullName
 "exe : $exe"
 
-Start-Process "shell:AppsFolder\$pfn!$(@($m.Package.Applications.Application)[0].Id)"; Start-Sleep 20
-Etat 'compte par défaut'; Photo '1-defaut'
-Start-Process $exe "--user-data-dir=$env:USERPROFILE\.config-claude-a\Claude"; Start-Sleep 15
-Etat 'plus le compte a'; Photo '2-a'
-Start-Process $exe "--user-data-dir=$env:USERPROFILE\.config-claude-b\Claude"; Start-Sleep 15
-Etat 'plus le compte b'; Photo '3-b'
-"--- lien vers a, déjà ouvert"
-Start-Process $exe "--user-data-dir=$env:USERPROFILE\.config-claude-a\Claude", 'claude://claude.ai/new'; Start-Sleep 6
-Etat 'après le lien'; Photo '4-lien'
-"--- fermeture douce de a"
+Start-Process "shell:AppsFolder\$pfn!$(@($m.Package.Applications.Application)[0].Id)"; Start-Sleep 15
+"=== verrous du compte par défaut"
+Get-ChildItem -Recurse -Force -ErrorAction SilentlyContinue $env:LOCALAPPDATA, $env:APPDATA -Include lockfile, claude_desktop_config.json, '.user-data-left*' | ForEach-Object { $_.FullName }
+foreach ($d in "$env:LOCALAPPDATA\Claude-Data", "$env:LOCALAPPDATA\Claude") { "$d :"; Get-ChildItem -Force $d -ErrorAction SilentlyContinue | ForEach-Object { "  $($_.Name)" } }
+Get-Content -Raw "$env:LOCALAPPDATA\Packages\$pfn\LocalCache\Roaming\Claude\.user-data-left*"
+"=== lancement par le nom claude-desktop.exe, et par un lien sans préciser"
+(Get-Command claude-desktop.exe).Source
+Start-Process claude-desktop.exe "--user-data-dir=$env:USERPROFILE\.config-claude-a\Claude"; Start-Sleep 10
+Etat 'alias'
+"=== sans nouveau dossier créé d'avance ni droits : lancement depuis un programme lancé par le Claude par défaut"
+"=== fermeture"
 $a = Get-CimInstance Win32_Process -Filter "Name='claude.exe'" | Where-Object { $_.CommandLine -match 'config-claude-a' -and $_.CommandLine -notmatch '--type=' } | Select-Object -First 1
-taskkill /PID $a.ProcessId; Start-Sleep 8
-Etat 'après fermeture'
-Get-ItemProperty 'HKCU:\Software\Classes\claude\shell\open\command' -ErrorAction SilentlyContinue | Format-List '(default)'
+$g = Get-Process -Id $a.ProcessId; "CloseMainWindow $($g.CloseMainWindow())"; Start-Sleep 5; "encore là : $(-not $g.HasExited)"
+taskkill /PID $a.ProcessId; Start-Sleep 5; "encore là après taskkill : $(-not $g.HasExited)"
+taskkill /F /T /PID $a.ProcessId; Start-Sleep 2; Etat 'après arrêt forcé'
