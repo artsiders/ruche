@@ -54,8 +54,13 @@ pub fn install() -> Screen {
 pub fn run(app: &crate::App, Screen(window, inbox): Screen) -> Result<(), Box<dyn std::error::Error>> {
     use slint::ComponentHandle;
     app.show()?;
-    window.set_size(PhysicalSize::new(W, H));
-    let mut frame = vec![Rgb8Pixel::default(); (W * H) as usize];
+    // `RUCHE_SCALE=2` : captures nettes sur les écrans haute définition.
+    let scale: u32 = std::env::var("RUCHE_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
+    let width: u32 = std::env::var("RUCHE_WIDTH").ok().and_then(|s| s.parse().ok()).unwrap_or(W);
+    let (w, h) = (width * scale, H * scale);
+    window.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: scale as f32 });
+    window.set_size(PhysicalSize::new(w, h));
+    let mut frame = vec![Rgb8Pixel::default(); (w * h) as usize];
     let mut spin = |ms: u64| {
         let end = Instant::now() + Duration::from_millis(ms);
         loop {
@@ -65,7 +70,7 @@ pub fn run(app: &crate::App, Screen(window, inbox): Screen) -> Result<(), Box<dy
             slint::platform::update_timers_and_animations();
             window.request_redraw();
             window.draw_if_needed(|r| {
-                r.render(&mut frame, W as usize);
+                r.render(&mut frame, w as usize);
             });
             if Instant::now() >= end {
                 break;
@@ -118,7 +123,7 @@ pub fn run(app: &crate::App, Screen(window, inbox): Screen) -> Result<(), Box<dy
             }
             ["shot", path] => {
                 let data = spin(30);
-                let mut enc = png::Encoder::new(std::fs::File::create(path)?, W, H);
+                let mut enc = png::Encoder::new(std::fs::File::create(path)?, w, h);
                 enc.set_color(png::ColorType::Rgb);
                 enc.set_depth(png::BitDepth::Eight);
                 let bytes: Vec<u8> = data.iter().flat_map(|p| [p.r, p.g, p.b]).collect();

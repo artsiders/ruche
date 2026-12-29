@@ -99,6 +99,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(not(feature = "headless"))]
     slint::set_xdg_app_id(app_id())?;
     app.set_own_frame(cfg!(not(target_os = "macos")));
+    app.set_rounded(cfg!(feature = "headless") || cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some());
     if cfg!(target_os = "linux") {
         app.set_ui_font("Ubuntu Sans".into());
     }

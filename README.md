@@ -42,6 +42,10 @@ Pour relire une sauvegarde sans Ruche :
     cargo test
     RUCHE_SCRIPT="wait 1500; click 440 130; shot /tmp/a.png" cargo run --profile apercu -p ruche --features headless
 
+## Bibliothèque modifiée
+
+`vendor/softbuffer` est softbuffer 0.4.8 (MIT ou Apache-2.0) avec un seul changement : la transparence sous Wayland, nécessaire aux coins arrondis.
+
 ## Licence
 
 Code sous licence [MIT](LICENSE). Slint garde sa propre licence : sa version gratuite demande d'afficher

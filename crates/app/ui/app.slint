@@ -140,7 +140,7 @@ export component App inherits Window {
     preferred-height: 720px;
     min-width: 840px;
     min-height: 480px;
-    background: Theme.bg;
+    background: rounded ? transparent : Theme.bg;
     default-font-size: 13.5px;
     default-font-family: ui-font;
     default-font-weight: 400;
@@ -148,6 +148,9 @@ export component App inherits Window {
     /// Barre de titre dessinée par l'app ; macOS garde la sienne.
     in property <bool> own-frame: true;
     in property <string> ui-font;
+    /// Coins arrondis, si le bureau sait afficher une fenêtre transparente.
+    in property <bool> rounded;
+    property <length> corner: rounded && own-frame && !root.maximized && !root.full-screen ? 14px : 0px;
     in property <[InstanceRow]> instances;
     in property <[ChatRow]> chats;
     in property <int> shown-count;
@@ -288,6 +291,7 @@ export component App inherits Window {
             }
             reject
         }
+        Rectangle { border-radius: root.corner; background: Theme.bg; }
         HorizontalLayout {
             x: 0;
             y: 0;
@@ -297,6 +301,8 @@ export component App inherits Window {
             Rectangle {
                 width: root.side-width;
                 background: Theme.side;
+                border-top-left-radius: root.corner;
+                border-bottom-left-radius: root.corner;
                 VerticalLayout {
                     padding-left: 10px;
                     padding-right: 10px;
@@ -552,6 +558,8 @@ export component App inherits Window {
             x: root.side-width;
             width: root.width - root.side-width;
             background: Theme.bg;
+            border-top-right-radius: root.corner;
+            border-bottom-right-radius: root.corner;
             // Rien ne passe aux chats cachés dessous.
             TouchArea { }
             VerticalLayout {
@@ -679,6 +687,7 @@ export component App inherits Window {
             }
         }
         if root.closing >= 0: Dialog {
+            border-radius: root.corner;
             title: "Fermer « " + root.instances[root.closing].label + " » ?";
             dismissed => { root.closing = -1; }
             Text {
@@ -694,6 +703,7 @@ export component App inherits Window {
             }
         }
         if root.restoring >= 0: Dialog {
+            border-radius: root.corner;
             title: root.restoring-blocked ? "Ferme d'abord l'instance" : "Restaurer cette sauvegarde ?";
             dismissed => { root.restoring = -1; }
             Text { text: root.restoring-text; color: Theme.muted; wrap: word-wrap; }
@@ -705,6 +715,7 @@ export component App inherits Window {
             }
         }
         if root.about: Dialog {
+            border-radius: root.corner;
             title: "";
             dismissed => { root.about = false; }
             HorizontalLayout {
@@ -742,6 +753,7 @@ export component App inherits Window {
             }
         }
         if root.creating: maker := Dialog {
+            border-radius: root.corner;
             property <int> shade: root.instances.length.mod(root.palette.length);
             title: "Nouvelle instance";
             dismissed => { root.creating = false; }
@@ -799,5 +811,7 @@ export component App inherits Window {
             background: Theme.dark ? #f4f3f1 : #2b2b2e;
             tip-text := Label { text: Tip.text; font-size: 12px; font-weight: 500; color: Theme.dark ? #232326 : #f4f3f1; }
         }
+        // Détache la fenêtre d'un fond de même couleur.
+        if root.corner > 0: Rectangle { border-radius: root.corner; border-width: 1px; border-color: Theme.dark ? #ffffff24 : #00000026; }
     }
 }

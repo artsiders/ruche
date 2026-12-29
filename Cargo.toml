@@ -1,6 +1,11 @@
 [workspace]
 resolver = "2"
 members = ["crates/core", "crates/app", "crates/tray"]
+exclude = ["vendor"]
+
+# softbuffer 0.4.8 avec un seul changement : la transparence sous Wayland, pour les coins arrondis.
+[patch.crates-io]
+softbuffer = { path = "vendor/softbuffer" }
 
 [workspace.package]
 version = "0.1.0"
