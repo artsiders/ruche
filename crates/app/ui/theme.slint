@@ -1,0 +1,27 @@
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    // « default » de GNOME arrive comme `unknown` et veut dire clair.
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    out property <color> bg: dark ? #2b2b2e : #ffffff;
+    out property <color> side: dark ? #232326 : #f6f5f2;
+    out property <color> raised: dark ? #3e3e43 : #f1f0ec;
+    out property <color> menu: dark ? #333337 : #ffffff;
+    out property <color> hover: dark ? #ffffff0d : #0000000a;
+    out property <color> active: dark ? #ffffff19 : #0000000f;
+    out property <color> line: dark ? #ffffff17 : #00000014;
+    out property <color> text: dark ? #f4f3f1 : #22201c;
+    out property <color> muted: dark ? #a8a7ad : #6c6b70;
+    out property <color> honey: #f2b544;
+    out property <color> on-honey: #231a06;
+    out property <color> link: dark ? #f2b544 : #8f5f00;
+    out property <color> live: dark ? #5fce85 : #2a9d55;
+    out property <color> danger: dark ? #ff8a75 : #b3341d;
+}
+
+/// Infobulle en cours. Affichée par la fenêtre, au-dessus de tout le reste.
+export global Tip {
+    in-out property <string> text;
+    in-out property <length> x;
+    in-out property <length> y;
+}

@@ -1,0 +1,25 @@
+[package]
+name = "ruche"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+homepage.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[features]
+# Rendu hors écran pour les tests visuels, absent de l'app distribuée.
+headless = ["dep:png"]
+
+[dependencies]
+ruche-core = { path = "../core" }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility"] }
+png = { version = "0.17", optional = true }
+
+[build-dependencies]
+slint-build = "1.19"
+
+# Charge fontconfig au lancement : pas de paquet -dev nécessaire pour compiler sur Linux.
+[target.'cfg(target_os = "linux")'.dependencies]
+fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }

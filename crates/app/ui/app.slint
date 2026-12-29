@@ -1,0 +1,803 @@
+import { ListView, ScrollView, Palette, AboutSlint } from "std-widgets.slint";
+import { Theme, Tip } from "theme.slint";
+import { Icon, Label, Btn, RoundBtn, Check, Tile, Field, MenuPanel, MenuRow, Segments, Toggle, SettingRow } from "widgets.slint";
+
+export { Palette }
+
+export struct InstanceRow { label: string, initials: string, tint: color, count: int, running: bool }
+/// Un titre de période (`header`) ou un chat.
+export struct ChatRow { header: string, index: int, title: string, detail: string, date: string, tint: color, checked: bool }
+export struct TurnRow { user: bool, text: styled-text, meta: string }
+
+/// Actions sur une instance. L'ordre suit celui du code Rust.
+export enum InstanceAction { open, new-chat, new-code, resume, backup }
+
+/// Un titre de période (`header`) ou une sauvegarde.
+export struct BackupRow { header: string, index: int, label: string, initials: string, tint: color, detail: string }
+export struct Prefs { theme: int, frequency: int, keep: int, tray: bool, export-dir: string }
+
+enum Page { chats, settings, backups }
+enum MenuKind { none, main, instance, export }
+
+component NavRow inherits Rectangle {
+    in property <string> label;
+    in property <int> count;
+    in property <bool> active;
+    in property <string> action;
+    callback clicked;
+    callback act;
+    callback menu-asked(x: length, y: length);
+    property <bool> lit: ta.has-hover || go.has-hover;
+    height: 46px;
+    border-radius: 12px;
+    background: active ? Theme.active : lit ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { clicked(); }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+        double-clicked => { root.act(); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                root.menu-asked(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 11px;
+        VerticalLayout { alignment: center; @children }
+        Label { text: root.label; font-weight: root.active ? 600 : 450; horizontal-stretch: 1; }
+        if root.count >= 0 && (root.action == "" || !root.lit): Label { text: root.count; color: Theme.muted; font-size: 12px; min-width: 22px; horizontal-alignment: right; }
+        if root.action != "" && root.lit: Rectangle { width: hint.preferred-width + 20px; }
+    }
+    // Reste présent, même invisible, pour ne pas perdre le survol en apparaissant.
+    go := TouchArea {
+        x: parent.width - self.width - 8px;
+        y: (parent.height - self.height) / 2;
+        width: root.action == "" ? 0px : hint.preferred-width + 20px;
+        height: 28px;
+        mouse-cursor: pointer;
+        clicked => { root.act(); }
+        Rectangle {
+            visible: root.action != "" && root.lit;
+            border-radius: 14px;
+            background: go.has-hover ? Theme.honey : Theme.honey.with-alpha(0.16);
+            hint := Label { text: root.action; font-size: 12px; font-weight: 600; color: go.has-hover ? Theme.on-honey : Theme.link; }
+        }
+    }
+}
+
+component ChatItem inherits Rectangle {
+    in property <ChatRow> chat;
+    in property <bool> active;
+    in property <bool> selecting;
+    in property <bool> show-dot;
+    callback clicked;
+    callback toggled;
+    property <bool> lit: pick.has-hover || check.has-hover;
+    border-radius: 12px;
+    background: active ? Theme.active : lit ? Theme.hover : transparent;
+    accessible-role: list-item;
+    accessible-label: chat.title;
+    accessible-item-selected: active;
+    accessible-action-default => { clicked(); }
+    pick := TouchArea { clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-right: 14px;
+        spacing: 2px;
+        check := Check {
+            width: 38px;
+            checked: root.chat.checked;
+            opacity: root.lit || root.selecting ? 1 : 0;
+            toggled => { root.toggled(); }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 1px;
+            horizontal-stretch: 1;
+            Label { text: root.chat.title; font-weight: 500; }
+            if root.chat.detail != "": Label { text: root.chat.detail; font-size: 12px; color: Theme.muted; }
+        }
+        Label { text: root.chat.date; font-size: 12px; color: Theme.muted; }
+    }
+    if root.show-dot && !root.lit && !root.selecting: Rectangle {
+        x: 15px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: root.chat.tint;
+    }
+}
+
+component Dialog inherits Rectangle {
+    in property <string> title;
+    callback dismissed;
+    background: #00000080;
+    TouchArea { clicked => { root.dismissed(); } }
+    Rectangle {
+        width: 400px;
+        height: body.preferred-height;
+        border-radius: 20px;
+        background: Theme.menu;
+        TouchArea { }
+        body := VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            if root.title != "": Label { text: root.title; font-size: 18px; font-weight: 650; }
+            @children
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "Ruche";
+    icon: @image-url("icons/app.svg");
+    no-frame: root.own-frame;
+    resize-border-width: root.own-frame && !root.maximized ? 6px : 0px;
+    preferred-width: 1080px;
+    preferred-height: 720px;
+    min-width: 840px;
+    min-height: 480px;
+    background: Theme.bg;
+    default-font-size: 13.5px;
+    default-font-family: ui-font;
+    default-font-weight: 400;
+
+    /// Barre de titre dessinée par l'app ; macOS garde la sienne.
+    in property <bool> own-frame: true;
+    in property <string> ui-font;
+    in property <[InstanceRow]> instances;
+    in property <[ChatRow]> chats;
+    in property <int> shown-count;
+    in property <[TurnRow]> turns;
+    in property <int> total;
+    in property <int> filter: -1;
+    in property <int> active: -1;
+    in property <int> checked-count;
+    in property <string> chat-title;
+    in property <string> chat-meta;
+    in property <bool> truncated;
+    in property <bool> loading: true;
+    in property <bool> preview-loading;
+    in property <bool> busy;
+    in property <bool> can-manage;
+    in property <string> toast;
+    in property <bool> toast-has-path;
+    in property <[color]> palette;
+    in-out property <string> query <=> search.text;
+    in property <string> version;
+    in-out property <bool> creating;
+    in-out property <bool> about;
+    in-out property <int> closing: -1;
+    in-out property <Page> page;
+    in-out property <Prefs> prefs;
+    in property <[BackupRow]> backups;
+    /// Sauvegarde à restaurer, en attente de confirmation.
+    in-out property <int> restoring: -1;
+    in property <string> restoring-text;
+    in property <bool> restoring-blocked;
+
+    callback pick-filter(int);
+    callback search-changed();
+    callback pick-chat(int);
+    callback leave-chat();
+    callback toggle(int);
+    callback check-all();
+    callback clear-checked();
+    callback export(zip: bool);
+    callback instance-action(int, InstanceAction);
+    callback close-instance(int);
+    callback create-instance(string, color);
+    pure callback initials-of(string) -> string;
+    callback backup-all();
+    callback show-backups();
+    callback open-backups-folder();
+    callback ask-restore(int);
+    callback restore(int);
+    callback prefs-changed();
+    callback choose-export-dir();
+    callback refresh();
+    callback reveal();
+    callback dismiss-toast();
+    callback open-link(string);
+
+    public function show-end() { talk.content-y = min(0px, talk.visible-height - talk.content-height); }
+
+    property <length> side-width: 256px;
+    property <bool> reading: active >= 0;
+    property <InstanceRow> current: instances[filter];
+    property <length> controls-width: own-frame ? 112px : 8px;
+
+    property <MenuKind> menu;
+    property <int> menu-instance: -1;
+    property <length> menu-right;
+    property <length> menu-top;
+    property <length> menu-bottom;
+    /// `right` : bord droit du menu. Il s'ouvre sous `bottom`, ou au-dessus de `top` s'il manque de place.
+    function open-menu(kind: MenuKind, right: length, top: length, bottom: length) {
+        menu-right = right;
+        menu-top = top;
+        menu-bottom = bottom;
+        menu = kind;
+    }
+    function close-menu() { menu = MenuKind.none; keys.focus(); }
+    property <[MenuRow]> main-rows: can-manage ? [
+        { id: "refresh", text: "Actualiser", icon: @image-url("icons/refresh.svg") },
+        { id: "backup-all", text: "Tout sauvegarder maintenant", icon: @image-url("icons/save.svg") },
+        { id: "backups", text: "Sauvegardes", icon: @image-url("icons/resume.svg") },
+        { id: "settings", text: "Paramètres", icon: @image-url("icons/settings.svg"), line: true },
+        { id: "about", text: "À propos de Ruche", icon: @image-url("icons/info.svg") },
+    ] : [
+        { id: "refresh", text: "Actualiser", icon: @image-url("icons/refresh.svg") },
+        { id: "settings", text: "Paramètres", icon: @image-url("icons/settings.svg"), line: true },
+        { id: "about", text: "À propos de Ruche", icon: @image-url("icons/info.svg") },
+    ];
+    property <[MenuRow]> export-rows: [
+        { id: "md", text: "Markdown", hint: "Facile à lire et à partager", icon: @image-url("icons/text.svg") },
+        { id: "zip", text: "Zip", hint: "Complet, avec les fichiers bruts", icon: @image-url("icons/zip.svg") },
+    ];
+    property <[MenuRow]> instance-rows: !can-manage ? [
+        { id: "chat", text: "Nouvelle conversation", icon: @image-url("icons/chat.svg") },
+        { id: "code", text: "Nouvelle session Code", icon: @image-url("icons/code.svg") },
+        { id: "resume", text: "Reprendre la dernière session", icon: @image-url("icons/resume.svg") },
+    ] : !instances[menu-instance].running ? [
+        { id: "chat", text: "Nouvelle conversation", icon: @image-url("icons/chat.svg") },
+        { id: "code", text: "Nouvelle session Code", icon: @image-url("icons/code.svg") },
+        { id: "resume", text: "Reprendre la dernière session", icon: @image-url("icons/resume.svg") },
+        { id: "backup", text: "Sauvegarder", icon: @image-url("icons/save.svg"), line: true },
+    ] : [
+        { id: "chat", text: "Nouvelle conversation", icon: @image-url("icons/chat.svg") },
+        { id: "code", text: "Nouvelle session Code", icon: @image-url("icons/code.svg") },
+        { id: "resume", text: "Reprendre la dernière session", icon: @image-url("icons/resume.svg") },
+        { id: "backup", text: "Sauvegarder", icon: @image-url("icons/save.svg"), line: true },
+        { id: "close", text: "Fermer l'instance", icon: @image-url("icons/power.svg"), danger: true },
+    ];
+    function run-menu(id: string) {
+        close-menu();
+        if (id == "refresh") { refresh(); }
+        else if (id == "backup-all") { backup-all(); }
+        else if (id == "backups") { show-backups(); }
+        else if (id == "settings") { page = Page.settings; }
+        else if (id == "about") { about = true; }
+        else if (id == "md") { export(false); }
+        else if (id == "zip") { export(true); }
+        else if (id == "chat") { instance-action(menu-instance, InstanceAction.new-chat); }
+        else if (id == "code") { instance-action(menu-instance, InstanceAction.new-code); }
+        else if (id == "resume") { instance-action(menu-instance, InstanceAction.resume); }
+        else if (id == "backup") { instance-action(menu-instance, InstanceAction.backup); }
+        else if (id == "close") { closing = menu-instance; }
+    }
+
+    forward-focus: keys;
+    keys := FocusScope {
+        capture-key-pressed(e) => {
+            if (e.modifiers.control && e.text == "f") { search.focus-input(); return accept; }
+            if (e.modifiers.control && e.text == ",") { root.page = Page.settings; return accept; }
+            if (e.modifiers.control && e.text == "n" && root.can-manage) { root.creating = true; return accept; }
+            if (e.text == Key.F5) { root.refresh(); return accept; }
+            if (e.text == Key.Escape) {
+                if (root.menu != MenuKind.none) { root.close-menu(); }
+                else if (root.creating || root.about || root.closing >= 0 || root.restoring >= 0) { root.creating = false; root.about = false; root.closing = -1; root.restoring = -1; }
+                else if (root.page != Page.chats) { root.page = Page.chats; }
+                else if (search.text != "") { search.text = ""; root.search-changed(); }
+                else if (root.checked-count > 0) { root.clear-checked(); }
+                else if (root.reading) { root.leave-chat(); }
+                return accept;
+            }
+            reject
+        }
+        HorizontalLayout {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: root.height;
+            // ------------------------------------------------ instances
+            Rectangle {
+                width: root.side-width;
+                background: Theme.side;
+                VerticalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    padding-bottom: 12px;
+                    spacing: 2px;
+                    WindowMoveArea {
+                        height: 64px;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            spacing: 11px;
+                            VerticalLayout { alignment: center; Image { source: @image-url("icons/logo.svg"); width: 32px; height: 32px; } }
+                            Label { text: "Ruche"; font-size: 18px; font-weight: 700; horizontal-stretch: 1; }
+                            VerticalLayout {
+                                alignment: center;
+                                RoundBtn {
+                                    icon: @image-url("icons/more.svg");
+                                    label: "Menu";
+                                    pressed-look: root.menu == MenuKind.main;
+                                    clicked => { root.open-menu(MenuKind.main, self.absolute-position.x + 32px, self.absolute-position.y, self.absolute-position.y + 32px); }
+                                }
+                            }
+                        }
+                    }
+                    NavRow {
+                        label: "Tous les chats";
+                        count: root.total;
+                        active: root.page == Page.chats && root.filter == -1;
+                        clicked => { root.page = Page.chats; root.pick-filter(-1); }
+                        Rectangle { width: 32px; height: 32px; Icon { source: @image-url("icons/search.svg"); tint: root.page == Page.chats && root.filter == -1 ? Theme.honey : Theme.muted; } }
+                    }
+                    Rectangle { height: 14px; }
+                    for it[i] in root.instances: NavRow {
+                        label: it.label;
+                        count: it.count;
+                        active: root.page == Page.chats && root.filter == i;
+                        action: it.running ? "Afficher" : "Ouvrir";
+                        clicked => { root.page = Page.chats; root.pick-filter(i); }
+                        act => { root.instance-action(i, InstanceAction.open); }
+                        menu-asked(x, y) => {
+                            root.menu-instance = i;
+                            root.open-menu(MenuKind.instance, x + 256px, y, y);
+                        }
+                        Tile { background: it.tint; text: it.initials; live: it.running; }
+                    }
+                    if root.can-manage: HorizontalLayout {
+                        padding-top: 6px;
+                        padding-left: 4px;
+                        alignment: start;
+                        Btn { quiet: true; icon: @image-url("icons/plus.svg"); text: "Nouvelle instance"; clicked => { root.creating = true; } }
+                    }
+                    Rectangle { vertical-stretch: 1; }
+                    NavRow {
+                        label: "Paramètres";
+                        count: -1;
+                        active: root.page == Page.settings;
+                        clicked => { root.page = Page.settings; }
+                        Rectangle { width: 32px; height: 32px; Icon { source: @image-url("icons/settings.svg"); tint: root.page == Page.settings ? Theme.honey : Theme.muted; } }
+                    }
+                }
+            }
+
+            // ------------------------------------------------ chats
+            Rectangle {
+                horizontal-stretch: root.reading ? 0 : 1;
+                width: root.reading ? 330px : root.width - root.side-width;
+                VerticalLayout {
+                    WindowMoveArea {
+                        height: 64px;
+                        HorizontalLayout {
+                            padding-left: 22px;
+                            padding-right: root.reading ? 12px : root.controls-width + 12px;
+                            spacing: 6px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Label { text: root.filter >= 0 ? root.current.label : "Tous les chats"; font-size: 17px; font-weight: 650; }
+                                if root.filter >= 0: Label {
+                                    text: root.current.running ? "Ouverte" : "Fermée";
+                                    font-size: 12px;
+                                    color: root.current.running ? Theme.live : Theme.muted;
+                                }
+                            }
+                            if root.filter >= 0: VerticalLayout {
+                                alignment: center;
+                                Btn {
+                                    primary: true;
+                                    text: root.current.running ? "Afficher" : "Ouvrir";
+                                    clicked => { root.instance-action(root.filter, InstanceAction.open); }
+                                }
+                            }
+                            if root.filter >= 0: VerticalLayout {
+                                alignment: center;
+                                RoundBtn {
+                                    icon: @image-url("icons/more.svg");
+                                    label: "Autres actions";
+                                    pressed-look: root.menu == MenuKind.instance;
+                                    clicked => {
+                                        root.menu-instance = root.filter;
+                                        root.open-menu(MenuKind.instance, self.absolute-position.x + 32px, self.absolute-position.y, self.absolute-position.y + 32px);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        padding-bottom: 6px;
+                        search := Field {
+                            icon: @image-url("icons/search.svg");
+                            placeholder: "Rechercher un chat";
+                            clearable: true;
+                            edited => { root.search-changed(); }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        clip: true;
+                        if root.shown-count == 0: Label {
+                            text: root.loading ? "Lecture des chats…" : search.text != "" ? "Aucun résultat" : "Aucun chat pour l'instant";
+                            color: Theme.muted;
+                        }
+                        ListView {
+                            for c in root.chats: Rectangle {
+                                height: c.header != "" ? 38px : 54px;
+                                if c.header != "": Label {
+                                    x: 23px;
+                                    y: 14px;
+                                    height: 20px;
+                                    text: c.header;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    color: Theme.muted;
+                                }
+                                if c.header == "": ChatItem {
+                                    x: 8px;
+                                    width: parent.width - 20px;
+                                    height: 52px;
+                                    chat: c;
+                                    active: root.active == c.index;
+                                    selecting: root.checked-count > 0;
+                                    show-dot: root.filter < 0;
+                                    clicked => { root.pick-chat(c.index); }
+                                    toggled => { root.toggle(c.index); }
+                                }
+                            }
+                        }
+                    }
+                    if root.checked-count > 0: Rectangle {
+                        height: 60px;
+                        HorizontalLayout {
+                            padding: 11px;
+                            padding-left: 22px;
+                            padding-right: 14px;
+                            spacing: 4px;
+                            Label { text: root.checked-count + (root.checked-count > 1 ? " chats" : " chat"); font-weight: 600; horizontal-stretch: 1; }
+                            if root.checked-count < root.shown-count: Btn { quiet: true; size: 38px; text: "Tout"; clicked => { root.check-all(); } }
+                            Btn {
+                                primary: true;
+                                size: 38px;
+                                enabled: !root.busy;
+                                text: root.busy ? "Export…" : "Exporter";
+                                clicked => { root.open-menu(MenuKind.export, self.absolute-position.x + self.width, self.absolute-position.y, self.absolute-position.y + self.height); }
+                            }
+                            VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/close.svg"); icon-size: 16px; label: "Vider la sélection"; clicked => { root.clear-checked(); } } }
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------ conversation
+            if root.reading: Rectangle { width: 1px; background: Theme.line; }
+            Rectangle {
+                visible: root.reading;
+                width: root.reading ? root.width - root.side-width - 331px : 0px;
+                VerticalLayout {
+                    WindowMoveArea {
+                        height: 64px;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: root.controls-width + 8px;
+                            spacing: 8px;
+                            VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/back.svg"); label: "Retour à la liste"; clicked => { root.leave-chat(); } } }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Label { text: root.chat-title; font-size: 15px; font-weight: 650; }
+                                Label { text: root.chat-meta; font-size: 12px; color: Theme.muted; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Btn {
+                                    icon: @image-url("icons/down.svg");
+                                    enabled: !root.busy && root.checked-count == 0;
+                                    text: root.busy ? "Export…" : "Exporter";
+                                    clicked => { root.open-menu(MenuKind.export, self.absolute-position.x + self.width, self.absolute-position.y, self.absolute-position.y + self.height); }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        clip: true;
+                        if root.turns.length == 0: Label {
+                            text: root.preview-loading ? "Ouverture…" : "Aucun message lisible";
+                            color: Theme.muted;
+                        }
+                        talk := ListView {
+                            for t[i] in root.turns: line := HorizontalLayout {
+                                property <length> room: min(680px, talk.visible-width - 44px);
+                                padding-left: (talk.visible-width - line.room) / 2;
+                                padding-right: self.padding-left;
+                                padding-top: i == 0 ? 8px : 12px;
+                                padding-bottom: i == root.turns.length - 1 ? 24px : 12px;
+                                alignment: t.user ? end : start;
+                                VerticalLayout {
+                                    spacing: 5px;
+                                    if i == 0 && root.truncated: Label {
+                                        height: 30px;
+                                        text: "Seule la fin est affichée. L'export contient tout.";
+                                        font-size: 12px;
+                                        color: Theme.muted;
+                                    }
+                                    Rectangle {
+                                        width: t.user ? min(words.preferred-width + 32px, line.room * 0.86) : line.room;
+                                        border-radius: 18px;
+                                        background: t.user ? Theme.raised : transparent;
+                                        VerticalLayout {
+                                            padding: t.user ? 11px : 0px;
+                                            padding-left: t.user ? 16px : 0px;
+                                            padding-right: self.padding-left;
+                                            words := StyledText {
+                                                text: t.text;
+                                                default-color: Theme.text;
+                                                default-font-size: 14px;
+                                                link-color: Theme.link;
+                                                selectable: true;
+                                                link-clicked(url) => { root.open-link(url); }
+                                            }
+                                        }
+                                    }
+                                    Label { text: t.meta; font-size: 11.5px; color: Theme.muted; horizontal-alignment: t.user ? right : left; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------- pages
+        if root.page != Page.chats: Rectangle {
+            x: root.side-width;
+            width: root.width - root.side-width;
+            background: Theme.bg;
+            // Rien ne passe aux chats cachés dessous.
+            TouchArea { }
+            VerticalLayout {
+                WindowMoveArea {
+                    height: 64px;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: root.controls-width + 12px;
+                        spacing: 8px;
+                        VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/back.svg"); label: "Retour aux chats"; clicked => { root.page = Page.chats; } } }
+                        Label { text: root.page == Page.settings ? "Paramètres" : "Sauvegardes"; font-size: 17px; font-weight: 650; horizontal-stretch: 1; }
+                        if root.page == Page.backups: VerticalLayout {
+                            alignment: center;
+                            Btn { text: "Tout sauvegarder"; icon: @image-url("icons/save.svg"); enabled: !root.busy; clicked => { root.backup-all(); } }
+                        }
+                    }
+                }
+                if root.page == Page.settings: scroll := ScrollView {
+                    VerticalLayout {
+                        alignment: start;
+                        padding-left: max(24px, (scroll.visible-width - 640px) / 2);
+                        padding-right: self.padding-left;
+                        padding-top: 8px;
+                        padding-bottom: 32px;
+                        SettingRow {
+                            title: "Thème";
+                            hint: "Système suit le réglage de ton ordinateur";
+                            Segments { options: ["Système", "Clair", "Sombre"]; current: root.prefs.theme; picked(i) => { root.prefs.theme = i; root.prefs-changed(); } }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        SettingRow {
+                            title: "Dossier d'export";
+                            hint: root.prefs.export-dir;
+                            Btn { text: "Changer"; clicked => { root.choose-export-dir(); } }
+                        }
+                        if root.can-manage: VerticalLayout {
+                            Rectangle { height: 1px; background: Theme.line; }
+                            SettingRow {
+                                title: "Icône dans la barre du haut";
+                                hint: "Pour ouvrir une instance en un clic";
+                                Toggle { label: "Icône dans la barre du haut"; on: root.prefs.tray; toggled => { root.prefs.tray = !root.prefs.tray; root.prefs-changed(); } }
+                            }
+                            Rectangle { height: 1px; background: Theme.line; }
+                            SettingRow {
+                                title: "Sauvegarde automatique";
+                                hint: "Seul ce qui a changé est copié";
+                                Segments { options: ["Jamais", "3 h", "12 h", "24 h"]; current: root.prefs.frequency; picked(i) => { root.prefs.frequency = i; root.prefs-changed(); } }
+                            }
+                            Rectangle { height: 1px; background: Theme.line; }
+                            SettingRow {
+                                title: "Garder les sauvegardes";
+                                hint: "Celles que tu lances toi-même sont toujours gardées";
+                                Segments { options: ["2 semaines", "2 mois", "1 an"]; current: root.prefs.keep; picked(i) => { root.prefs.keep = i; root.prefs-changed(); } }
+                            }
+                            Rectangle { height: 1px; background: Theme.line; }
+                            SettingRow {
+                                title: "Sauvegardes";
+                                hint: "Les voir ou en restaurer une";
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Btn { text: "Dossier"; clicked => { root.open-backups-folder(); } }
+                                    Btn { text: "Voir"; clicked => { root.show-backups(); } }
+                                }
+                            }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        SettingRow {
+                            title: "Ruche " + root.version;
+                            hint: "Gratuite et open source";
+                            Btn { text: "À propos"; clicked => { root.about = true; } }
+                        }
+                    }
+                }
+                if root.page == Page.backups: Rectangle {
+                    vertical-stretch: 1;
+                    clip: true;
+                    if root.backups.length == 0: Label { text: "Aucune sauvegarde pour l'instant"; color: Theme.muted; }
+                    ListView {
+                        for b in root.backups: Rectangle {
+                            height: b.header != "" ? 38px : 58px;
+                            if b.header != "": Label { x: 24px; y: 14px; height: 20px; text: b.header; font-size: 12px; font-weight: 600; color: Theme.muted; }
+                            if b.header == "": HorizontalLayout {
+                                padding-left: 22px;
+                                padding-right: 28px;
+                                spacing: 13px;
+                                VerticalLayout { alignment: center; Tile { background: b.tint; text: b.initials; } }
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 1px;
+                                    horizontal-stretch: 1;
+                                    Label { text: b.label; font-weight: 500; }
+                                    Label { text: b.detail; font-size: 12px; color: Theme.muted; }
+                                }
+                                VerticalLayout { alignment: center; Btn { text: "Restaurer"; enabled: !root.busy; clicked => { root.ask-restore(b.index); } } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.own-frame: HorizontalLayout {
+            x: parent.width - self.width - 10px;
+            y: 16px;
+            width: 100px;
+            height: 32px;
+            spacing: 2px;
+            RoundBtn { icon: @image-url("icons/min.svg"); label: "Réduire"; clicked => { root.minimized = true; } }
+            RoundBtn { icon: @image-url("icons/max.svg"); icon-size: 16px; label: "Agrandir"; clicked => { root.maximized = !root.maximized; } }
+            RoundBtn { icon: @image-url("icons/close.svg"); label: "Fermer"; clicked => { root.close(); } }
+        }
+
+        // ---------------------------------------------------- par-dessus
+        if root.menu != MenuKind.none: Rectangle {
+            TouchArea {
+                pointer-event(e) => { if (e.kind == PointerEventKind.down) { root.close-menu(); } }
+            }
+            panel := MenuPanel {
+                property <bool> fits: root.menu-bottom + 6px + self.height <= root.height - 8px;
+                x: max(8px, min(root.width - self.width - 10px, root.menu-right - self.width));
+                y: self.fits ? root.menu-bottom + 6px : max(8px, root.menu-top - self.height - 6px);
+                rows: root.menu == MenuKind.main ? root.main-rows : root.menu == MenuKind.export ? root.export-rows : root.instance-rows;
+                picked(id) => { root.run-menu(id); }
+                dismissed => { root.close-menu(); }
+            }
+        }
+        if root.closing >= 0: Dialog {
+            title: "Fermer « " + root.instances[root.closing].label + " » ?";
+            dismissed => { root.closing = -1; }
+            Text {
+                text: "Le travail en cours dans cette instance s'arrêtera. Les sessions restent dans l'historique.";
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Btn { text: "Annuler"; size: 38px; clicked => { root.closing = -1; } }
+                Btn { text: "Fermer l'instance"; danger: true; size: 38px; clicked => { root.close-instance(root.closing); root.closing = -1; } }
+            }
+        }
+        if root.restoring >= 0: Dialog {
+            title: root.restoring-blocked ? "Ferme d'abord l'instance" : "Restaurer cette sauvegarde ?";
+            dismissed => { root.restoring = -1; }
+            Text { text: root.restoring-text; color: Theme.muted; wrap: word-wrap; }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Btn { text: root.restoring-blocked ? "Compris" : "Annuler"; size: 38px; clicked => { root.restoring = -1; } }
+                if !root.restoring-blocked: Btn { text: "Restaurer"; primary: true; size: 38px; clicked => { root.restore(root.restoring); root.restoring = -1; } }
+            }
+        }
+        if root.about: Dialog {
+            title: "";
+            dismissed => { root.about = false; }
+            HorizontalLayout {
+                spacing: 16px;
+                Image { source: @image-url("icons/app.svg"); width: 60px; height: 60px; }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Label { text: "Ruche"; font-size: 22px; font-weight: 700; }
+                    Label { text: "Version " + root.version + ", open source"; color: Theme.muted; }
+                }
+            }
+            Text {
+                text: "Toutes tes instances et tes chats Claude au même endroit. Tes données restent sur cet ordinateur.";
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Label { text: "Créé par Salim"; horizontal-stretch: 1; }
+                Btn { icon: @image-url("icons/open.svg"); text: "salim.altplus.dev"; size: 38px; clicked => { root.open-link("https://salim.altplus.dev/"); } }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            Text {
+                text: "Projet indépendant, sans lien avec Anthropic. Claude est une marque d'Anthropic.";
+                font-size: 12px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: space-between;
+                // Demandé par la licence gratuite de Slint.
+                AboutSlint { width: 130px; height: 96px; }
+                VerticalLayout { alignment: end; Btn { text: "Fermer"; size: 38px; clicked => { root.about = false; } } }
+            }
+        }
+        if root.creating: maker := Dialog {
+            property <int> shade: root.instances.length.mod(root.palette.length);
+            title: "Nouvelle instance";
+            dismissed => { root.creating = false; }
+            init => { name.focus-input(); }
+            Text { text: "Elle aura ses propres données et son propre compte Claude."; color: Theme.muted; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 12px;
+                Tile { size: 38px; around: Theme.menu; background: root.palette[maker.shade]; text: name.text == "" ? "?" : root.initials-of(name.text); }
+                name := Field {
+                    placeholder: "Nom, par exemple Client X";
+                    accepted => { if (name.text != "") { root.create-instance(name.text, root.palette[maker.shade]); } }
+                }
+            }
+            HorizontalLayout {
+                alignment: space-between;
+                for c[i] in root.palette: Rectangle {
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 17px;
+                    border-width: maker.shade == i ? 2px : 0px;
+                    border-color: Theme.text;
+                    Rectangle { width: 24px; height: 24px; border-radius: 12px; background: c; }
+                    TouchArea { mouse-cursor: pointer; clicked => { maker.shade = i; } }
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                Btn { text: "Annuler"; size: 38px; clicked => { root.creating = false; } }
+                Btn { text: "Créer et ouvrir"; primary: true; size: 38px; enabled: name.text != "" && !root.busy; clicked => { root.create-instance(name.text, root.palette[maker.shade]); } }
+            }
+        }
+        if root.toast != "": Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 20px;
+            width: min(bar.preferred-width, parent.width - 40px);
+            height: 46px;
+            border-radius: 23px;
+            background: Theme.dark ? #45454a : #2b2b2e;
+            bar := HorizontalLayout {
+                padding: 6px;
+                padding-left: 20px;
+                spacing: 10px;
+                Label { text: root.toast; color: #f6f3ed; }
+                if root.toast-has-path: Btn { primary: true; text: "Voir"; clicked => { root.reveal(); } }
+                VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/close.svg"); icon-size: 14px; label: "Masquer"; clicked => { root.dismiss-toast(); } } }
+            }
+        }
+        if Tip.text != "" && root.menu == MenuKind.none: Rectangle {
+            x: max(8px, min(root.width - self.width - 8px, Tip.x - self.width / 2));
+            y: Tip.y;
+            width: tip-text.preferred-width + 22px;
+            height: 28px;
+            border-radius: 9px;
+            background: Theme.dark ? #f4f3f1 : #2b2b2e;
+            tip-text := Label { text: Tip.text; font-size: 12px; font-weight: 500; color: Theme.dark ? #232326 : #f4f3f1; }
+        }
+    }
+}

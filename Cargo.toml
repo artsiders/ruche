@@ -1,0 +1,39 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/app", "crates/tray"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+homepage = "https://salim.altplus.dev/"
+publish = false
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Compilation rapide pour développer, avec des dépendances optimisées.
+[profile.dev.package."*"]
+opt-level = 1
+
+# Petites, mais décisives pour la vitesse de lecture et de compression.
+[profile.release.package]
+zlib-rs.opt-level = 3
+flate2.opt-level = 3
+sha2.opt-level = 3
+crc32fast.opt-level = 3
+serde_json.opt-level = 3
+memchr.opt-level = 3
+
+# Tests visuels : recompile vite, avec le comportement de la version finale.
+[profile.apercu]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+opt-level = 1
+strip = false
