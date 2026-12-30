@@ -20,6 +20,8 @@ foreach ($n in $version, '9.0.0.0') {
   Set-Content -Encoding utf8NoBOM "$d\AppxManifest.xml" $modele.Replace('"VERSION"', "`"$n`"")
   # L'index des images : Windows choisit la bonne taille selon l'écran.
   & "$kit\makepri.exe" createconfig /cf "tmp-$n.xml" /dq fr-FR /o | Out-Null
+  # Un seul index : sinon les grandes images vont dans un fichier que seul un « bundle » utilise.
+  $x = [xml](Get-Content -Raw "tmp-$n.xml"); $x.resources.RemoveChild($x.resources.packaging) | Out-Null; $x.Save("$PWD\tmp-$n.xml")
   & "$kit\makepri.exe" new /pr $d /cf "tmp-$n.xml" /mn "$d\AppxManifest.xml" /of "$d\resources.pri" /o | Out-Null
   $f = "paquets\ruche-essai-$n.msix"
   & "$kit\makeappx.exe" pack /o /d $d /p $f | Select-Object -Last 1
