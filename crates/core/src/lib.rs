@@ -9,6 +9,7 @@ pub mod instances;
 pub mod platform;
 pub mod settings;
 pub mod transcript;
+pub mod update;
 
 pub use chats::{Chat, Library};
 pub use export::{Format, export};

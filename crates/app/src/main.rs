@@ -10,7 +10,7 @@ mod single;
 use chrono::{DateTime, Datelike, Local, TimeZone};
 use ruche_core::backup::{self, Kind, Snapshot};
 use ruche_core::settings::Theme as Look;
-use ruche_core::{Chat, Format, Instance, Library, Role, Settings, Turn, export, platform, transcript};
+use ruche_core::{Chat, Format, Instance, Library, Role, Settings, Turn, export, platform, transcript, update};
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -83,6 +83,12 @@ impl State {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|a| !a.starts_with("--new")) {
+        // SAFETY: rattache seulement les messages au terminal d'où part la commande, s'il existe.
+        #[cfg(windows)]
+        unsafe {
+            use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
+            AttachConsole(ATTACH_PARENT_PROCESS);
+        }
         if let Err(e) = cli::run(&args) {
             eprintln!("{e}");
             std::process::exit(1);
@@ -110,12 +116,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.set_palette(model(PALETTE.map(tint).to_vec()));
     app.set_version(env!("CARGO_PKG_VERSION").into());
     app.set_can_manage(platform::can_manage());
+    app.set_has_tray(platform::has_tray());
     app.set_creating(new_instance && platform::can_manage());
     let state = STATE.with(Rc::clone);
     state.borrow_mut().settings = Settings::load();
     show_settings(&app, &state.borrow().settings);
+    app.set_from_store(platform::from_store());
     connect(&app, &state);
     reload(&app);
+    look_for_update(&app, &state.borrow().settings);
+    let hours = state.borrow().settings.backup_hours;
+    thread::spawn(move || platform::renew_backups(hours));
 
     // Regarde seulement des dates et des verrous : quelques millisecondes, et rien si l'app est réduite.
     let watch = Timer::default();
@@ -318,6 +329,7 @@ fn connect(app: &App, state: &Shared) {
             backup_hours: if frequency(old.backup_hours) == p.frequency { old.backup_hours } else { HOURS[p.frequency as usize] },
             keep_days: if keep(old.keep_days) == p.keep { old.keep_days } else { KEEP[p.keep as usize] },
             tray: p.tray,
+            updates: p.updates,
             export_dir: old.export_dir.clone(),
         };
         apply(&app, &st, new);
@@ -346,6 +358,9 @@ fn connect(app: &App, state: &Shared) {
         app.set_toast("".into());
     });
     on!(on_dismiss_toast, |app, _st| { app.set_toast("".into()) });
+    app.on_get_update(|| {
+        let _ = platform::open_path(update::PAGE.as_ref());
+    });
     app.on_open_link(|url| {
         // Les chats peuvent contenir n'importe quel lien : seul le web est ouvert.
         if url.starts_with("https://") || url.starts_with("http://") {
@@ -450,7 +465,26 @@ fn show_settings(app: &App, s: &Settings) {
         frequency: frequency(s.backup_hours),
         keep: keep(s.keep_days),
         tray: s.tray,
+        updates: s.updates,
         export_dir: s.export_dir().to_string_lossy().as_ref().into(),
+    });
+}
+
+/// Une fois par ouverture, sans jamais gêner : sans réseau, rien ne s'affiche.
+fn look_for_update(app: &App, s: &Settings) {
+    app.set_new_version("".into());
+    if !s.updates || platform::from_store() {
+        return;
+    }
+    let weak = app.as_weak();
+    thread::spawn(move || {
+        if let Some(version) = update::check(env!("CARGO_PKG_VERSION")) {
+            let _ = weak.upgrade_in_event_loop(move |app| {
+                if app.get_prefs().updates {
+                    app.set_new_version(version.into());
+                }
+            });
+        }
     });
 }
 
@@ -458,6 +492,9 @@ fn show_settings(app: &App, s: &Settings) {
 fn apply(app: &App, state: &Shared, new: Settings) {
     let old = std::mem::replace(&mut state.borrow_mut().settings, new.clone());
     show_settings(app, &new);
+    if new.updates != old.updates {
+        look_for_update(app, &new);
+    }
     let weak = app.as_weak();
     thread::spawn(move || {
         let result = new.save().and_then(|()| {

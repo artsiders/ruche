@@ -2,8 +2,9 @@
 import json
 import os
 import subprocess
+import sys
 
-TARGET = "x86_64-unknown-linux-gnu"
+TARGET = sys.argv[1] if len(sys.argv) > 1 else "x86_64-unknown-linux-gnu"
 MIT = """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
 documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
 rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
@@ -49,6 +50,8 @@ for p in packages:
 for p in missing:
     if "MIT" in p["license"]:
         body = MIT
+    elif p["license"] == "BSL-1.0":
+        body = open(os.path.join(os.path.dirname(__file__), "BSL-1.0.txt"), encoding="utf-8").read().strip()
     else:
         assert p["license"].startswith("Apache-2.0"), f"licence à ajouter à la main : {p['name']} {p['license']}"
         body = "Licensed under the Apache License, Version 2.0. Its full text appears in this file."

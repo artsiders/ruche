@@ -51,16 +51,76 @@ mod unix {
     }
 }
 
-// Windows : à faire avec un canal nommé, une fois l'app testée sur ce système.
-#[cfg(not(unix))]
-pub struct Listener;
-#[cfg(not(unix))]
-pub fn acquire(_new_instance: bool) -> Option<Option<Listener>> {
-    Some(None)
-}
-#[cfg(not(unix))]
-pub fn release() {}
-#[cfg(not(unix))]
-impl Listener {
-    pub fn listen(self, _wake: impl Fn(String, String) + Send + 'static) {}
+#[cfg(windows)]
+pub use windows::{acquire, release};
+
+/// Même principe que sous Linux, avec un canal nommé de Windows.
+#[cfg(windows)]
+mod windows {
+    use std::fs::{File, OpenOptions};
+    use std::io::{BufRead, BufReader, Write};
+    use std::mem::ManuallyDrop;
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+    use windows_sys::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_INBOUND};
+    use windows_sys::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_REJECT_REMOTE_CLIENTS};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
+
+    pub struct Listener(OwnedHandle);
+
+    fn name() -> String {
+        format!(r"\\.\pipe\ruche-{}", std::env::var("USERNAME").unwrap_or_default())
+    }
+
+    /// `None` si une fenêtre est déjà ouverte : elle a reçu la demande.
+    pub fn acquire(new_instance: bool) -> Option<Option<Listener>> {
+        if let Ok(mut other) = OpenOptions::new().write(true).open(name()) {
+            // SAFETY: simple autorisation de passer au premier plan, sans pointeur.
+            unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+            if writeln!(other, "{}", if new_instance { "new" } else { "show" }).is_ok() {
+                return None;
+            }
+        }
+        let wide: Vec<u16> = name().encode_utf16().chain([0]).collect();
+        // SAFETY: `wide` se termine par zéro ; le canal obtenu n'appartient qu'à `Listener`.
+        let pipe = unsafe {
+            CreateNamedPipeW(
+                wide.as_ptr(),
+                PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                PIPE_REJECT_REMOTE_CLIENTS,
+                1,
+                0,
+                64,
+                0,
+                std::ptr::null(),
+            )
+        };
+        let found = pipe != INVALID_HANDLE_VALUE;
+        // SAFETY: le canal est valide, vérifié juste avant.
+        Some(found.then(|| Listener(unsafe { OwnedHandle::from_raw_handle(pipe) })))
+    }
+
+    pub fn release() {}
+
+    impl Listener {
+        /// Appelle `wake(demande, "")` à chaque demande.
+        pub fn listen(self, wake: impl Fn(String, String) + Send + 'static) {
+            std::thread::spawn(move || {
+                loop {
+                    let pipe = self.0.as_raw_handle();
+                    // SAFETY: le canal reste ouvert tant que ce fil tourne ; `ManuallyDrop` évite de le fermer deux fois.
+                    let file = unsafe {
+                        ConnectNamedPipe(pipe, std::ptr::null_mut());
+                        ManuallyDrop::new(File::from_raw_handle(pipe))
+                    };
+                    let mut line = String::new();
+                    if BufReader::new(&*file).read_line(&mut line).is_ok() && matches!(line.trim(), "new" | "show" | "quit") {
+                        wake(line.trim().to_owned(), String::new());
+                    }
+                    // SAFETY: même canal, prêt pour la demande suivante.
+                    unsafe { DisconnectNamedPipe(pipe) };
+                }
+            });
+        }
+    }
 }

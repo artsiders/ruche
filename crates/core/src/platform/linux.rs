@@ -34,6 +34,10 @@ pub fn is_running(data_dir: &Path) -> bool {
     main_pid(data_dir).is_some()
 }
 
+pub fn has_tray() -> bool {
+    true
+}
+
 pub fn can_manage() -> bool {
     true
 }

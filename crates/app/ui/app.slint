@@ -14,7 +14,7 @@ export enum InstanceAction { open, new-chat, new-code, resume, backup }
 
 /// Un titre de période (`header`) ou une sauvegarde.
 export struct BackupRow { header: string, index: int, label: string, initials: string, tint: color, detail: string }
-export struct Prefs { theme: int, frequency: int, keep: int, tray: bool, export-dir: string }
+export struct Prefs { theme: int, frequency: int, keep: int, tray: bool, updates: bool, export-dir: string }
 
 enum Page { chats, settings, backups }
 enum MenuKind { none, main, instance, export }
@@ -166,11 +166,15 @@ export component App inherits Window {
     in property <bool> preview-loading;
     in property <bool> busy;
     in property <bool> can-manage;
+    in property <bool> has-tray;
     in property <string> toast;
     in property <bool> toast-has-path;
     in property <[color]> palette;
     in-out property <string> query <=> search.text;
     in property <string> version;
+    /// Vide tant qu'il n'y a rien de plus récent.
+    in property <string> new-version;
+    in property <bool> from-store;
     in-out property <bool> creating;
     in-out property <bool> about;
     in-out property <int> closing: -1;
@@ -205,6 +209,7 @@ export component App inherits Window {
     callback reveal();
     callback dismiss-toast();
     callback open-link(string);
+    callback get-update();
 
     public function show-end() { talk.content-y = min(0px, talk.visible-height - talk.content-height); }
 
@@ -354,6 +359,12 @@ export component App inherits Window {
                         Btn { quiet: true; icon: @image-url("icons/plus.svg"); text: "Nouvelle instance"; clicked => { root.creating = true; } }
                     }
                     Rectangle { vertical-stretch: 1; }
+                    if root.new-version != "": NavRow {
+                        label: "Version " + root.new-version + " disponible";
+                        count: -1;
+                        clicked => { root.get-update(); }
+                        Rectangle { width: 32px; height: 32px; border-radius: 10px; background: Theme.honey.with-alpha(0.16); Icon { source: @image-url("icons/down.svg"); tint: Theme.link; } }
+                    }
                     NavRow {
                         label: "Paramètres";
                         count: -1;
@@ -596,11 +607,13 @@ export component App inherits Window {
                             Btn { text: "Changer"; clicked => { root.choose-export-dir(); } }
                         }
                         if root.can-manage: VerticalLayout {
-                            Rectangle { height: 1px; background: Theme.line; }
-                            SettingRow {
-                                title: "Icône dans la barre du haut";
-                                hint: "Pour ouvrir une instance en un clic";
-                                Toggle { label: "Icône dans la barre du haut"; on: root.prefs.tray; toggled => { root.prefs.tray = !root.prefs.tray; root.prefs-changed(); } }
+                            if root.has-tray: VerticalLayout {
+                                Rectangle { height: 1px; background: Theme.line; }
+                                SettingRow {
+                                    title: "Icône dans la barre du haut";
+                                    hint: "Pour ouvrir une instance en un clic";
+                                    Toggle { label: "Icône dans la barre du haut"; on: root.prefs.tray; toggled => { root.prefs.tray = !root.prefs.tray; root.prefs-changed(); } }
+                                }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
                             SettingRow {
@@ -623,6 +636,14 @@ export component App inherits Window {
                                     Btn { text: "Dossier"; clicked => { root.open-backups-folder(); } }
                                     Btn { text: "Voir"; clicked => { root.show-backups(); } }
                                 }
+                            }
+                        }
+                        if !root.from-store: VerticalLayout {
+                            Rectangle { height: 1px; background: Theme.line; }
+                            SettingRow {
+                                title: "Prévenir des nouvelles versions";
+                                hint: "Vérifie sur ruche.altplus.dev, sans rien envoyer de tes chats";
+                                Toggle { label: "Prévenir des nouvelles versions"; on: root.prefs.updates; toggled => { root.prefs.updates = !root.prefs.updates; root.prefs-changed(); } }
                             }
                         }
                         Rectangle { height: 1px; background: Theme.line; }

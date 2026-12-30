@@ -26,11 +26,13 @@ pub struct Settings {
     /// Dossier d'export ; absent = Téléchargements.
     pub export_dir: Option<PathBuf>,
     pub tray: bool,
+    /// Prévenir quand une nouvelle version existe.
+    pub updates: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: Theme::System, backup_hours: 0, keep_days: 60, export_dir: None, tray: false }
+        Self { theme: Theme::System, backup_hours: 0, keep_days: 60, export_dir: None, tray: false, updates: true }
     }
 }
 
