@@ -156,14 +156,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let _ = slint::quit_event_loop();
             slint::CloseRequestResponse::HideWindow
         });
+        #[cfg(target_os = "macos")]
+        platform::before_quit(finish);
         app.show()?;
         slint::run_event_loop_until_quit()?;
-        single::release();
-        // La fenêtre est fermée, mais une sauvegarde ou un export en cours va à son terme.
-        while WORK.load(Ordering::Acquire) > 0 {
-            thread::sleep(Duration::from_millis(50));
-        }
+        finish();
         Ok(())
+    }
+}
+
+/// La fenêtre est fermée, mais une sauvegarde ou un export en cours va à son terme.
+#[cfg(not(feature = "headless"))]
+fn finish() {
+    single::release();
+    while WORK.load(Ordering::Acquire) > 0 {
+        thread::sleep(Duration::from_millis(50));
     }
 }
 

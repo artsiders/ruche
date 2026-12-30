@@ -19,6 +19,9 @@ pub use imp::{
 #[cfg(target_os = "linux")]
 pub use imp::{app_id, first_run, install, launch_command};
 
+#[cfg(target_os = "macos")]
+pub use imp::before_quit;
+
 /// Dossier des sauvegardes, commun à toutes les instances.
 pub fn backups_dir() -> PathBuf {
     std::env::var_os("CLAUDE_HUB_BACKUPS").map_or_else(|| home().join("claude-backups"), PathBuf::from)

@@ -1,4 +1,4 @@
-# Premier essai sur Mac : Claude Desktop avec plusieurs comptes, et compilation de Ruche.
+# Compile Ruche pour Mac et l'essaie avec le vrai Claude Desktop.
 name: Essai Mac
 on:
   push:
@@ -6,20 +6,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: essai-mac-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  claude:
-    runs-on: macos-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v7
-      - run: distribution/mac/essai.sh
-        timeout-minutes: 8
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: captures
-          path: sortie
-  compile:
+  tests:
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -29,18 +20,63 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: mac-${{ hashFiles('Cargo.lock') }}
-      - run: cargo build --locked --release -p ruche
-      - name: Fenêtre de Ruche
-        run: |
-          mkdir -p sortie; ls -l target/release/ruche; file target/release/ruche
-          target/release/ruche & p=$!
-          sleep 6; screencapture -x sortie/ruche.png || true
-          if kill -0 $p; then echo "OK     la fenêtre reste ouverte"; kill $p; else echo "ECHEC  Ruche s'est fermée"; exit 1; fi
-      - if: always()
-        run: cargo test --locked -p ruche-core -p ruche
+          key: mac-tests-${{ hashFiles('Cargo.lock') }}
+      - run: cargo test --locked -p ruche-core -p ruche
+  compile:
+    strategy:
+      matrix:
+        cible: [aarch64-apple-darwin, x86_64-apple-darwin]
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: mac-${{ matrix.cible }}-${{ hashFiles('Cargo.lock') }}
+      - run: rustup target add ${{ matrix.cible }}
+      - run: cargo build --locked --release -p ruche --target ${{ matrix.cible }}
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "13.0"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.cible }}
+          path: target/${{ matrix.cible }}/release/ruche
+          if-no-files-found: error
+  image:
+    needs: compile
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: programmes
+      - run: distribution/mac/dmg.sh programmes/aarch64-apple-darwin/ruche programmes/x86_64-apple-darwin/ruche sortie
+      - uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: sortie/ruche-macos.dmg
+          if-no-files-found: error
+  essai:
+    needs: image
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - run: distribution/mac/essai.sh ruche-macos.dmg
+        timeout-minutes: 10
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ruche
+          name: captures-${{ matrix.mac }}
           path: sortie

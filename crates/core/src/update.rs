@@ -6,7 +6,13 @@ use std::process::{Command, Stdio};
 const URL: &str = "https://ruche.altplus.dev/version.json";
 
 /// Page où télécharger la nouvelle version, sur le système de la personne.
-pub const PAGE: &str = if cfg!(windows) { "https://ruche.altplus.dev/telecharger#windows" } else { "https://ruche.altplus.dev/telecharger" };
+pub const PAGE: &str = if cfg!(windows) {
+    "https://ruche.altplus.dev/telecharger#windows"
+} else if cfg!(target_os = "macos") {
+    "https://ruche.altplus.dev/telecharger#macos"
+} else {
+    "https://ruche.altplus.dev/telecharger"
+};
 
 /// Version plus récente que `current`, s'il y en a une. Sans réseau, aucune.
 pub fn check(current: &str) -> Option<String> {

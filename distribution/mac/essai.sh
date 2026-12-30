@@ -1,67 +1,111 @@
 #!/bin/bash
-# Claude Desktop accepte-t-il plusieurs comptes ouverts en même temps sur Mac ?
-# À lancer sur une machine d'essai : le script ouvre et ferme Claude.
+# Essaie Ruche avec le vrai Claude Desktop, sur un Mac neuf et sans compte.
+#   distribution/mac/essai.sh ruche-macos.dmg
 set -u
-[ "${CI:-}" = true ] || { echo "Seulement sur une machine d'essai."; exit 1; }
-sortie="$PWD/sortie"; mkdir -p "$sortie"; echecs=0
+[ "${CI:-}" = true ] || { echo "Seulement sur une machine d'essai : le script ouvre et ferme Claude."; exit 1; }
+dmg="$PWD/$1"; sortie="$PWD/sortie"; mkdir -p "$sortie"; echecs=0
+app=/Applications/Ruche.app; ruche="$app/Contents/MacOS/ruche"
+agent="$HOME/Library/LaunchAgents/dev.altplus.ruche.sauvegarde.plist"; service="gui/$(id -u)/dev.altplus.ruche.sauvegarde"
 verifie() { if eval "$2"; then echo "OK     $1"; else echo "ECHEC  $1"; echecs=$((echecs + 1)); fi; }
 photo() { screencapture -x "$sortie/$1.png" || echo "À savoir, capture $1 impossible"; }
-# Sur Mac, Claude ne laisse pas de fichier SingletonLock : on lit la commande des programmes ouverts.
-pids() {
-  local fin="/MacOS/Claude"; [ "$1" = "$defaut" ] || fin="/MacOS/Claude --user-data-dir=$1"
-  ps -axo pid=,command= | FIN="$fin" awk '{p=$1; sub(/^ *[0-9]+ +/, ""); f=ENVIRON["FIN"]; if (length($0) >= length(f) && substr($0, length($0)-length(f)+1) == f) print p}'
-}
-pid() { pids "$1" | head -1; }
-ouvert() { [ -n "$(pid "$1")" ]; }
-combien() { pids "$1" | grep -c .; }
-devant() { osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier"; }
-montre() { osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($1).activateWithOptions(3)"; }
-attend() { for _ in $(seq 40); do eval "$1" && return 0; sleep 0.5; done; return 1; }
-fenetres() { osascript -l JavaScript -e "ObjC.import('CoreGraphics'); ObjC.deepUnwrap(ObjC.castRefToObject(\$.CGWindowListCopyWindowInfo(1, 0))).filter(w => w.kCGWindowOwnerPID == ${1:-0} && w.kCGWindowLayer == 0 && w.kCGWindowBounds.Width > 200).length"; }
+attend() { for _ in $(seq $(($1 * 2))); do eval "$2" && return 0; sleep 0.5; done; return 1; }
+liste() { "$ruche" list; }
+ouverte() { liste | grep -q "^$1  ouverte"; }
+# Lancée par macOS et non par ce terminal, Ruche n'a que ses propres autorisations.
+seule() { open -n -W "$app" --args "$@"; }
+js() { osascript -l JavaScript -e "$1" 2>&1; }
+pids() { ps -axo pid=,command= | awk -v d="$1" '/MacOS\/Claude( |$)/ && ((d == "" && !/--user-data-dir/) || (d != "" && index($0, "config-claude-" d "/"))) {print $1}'; }
+devant() { js "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier"; }
+fenetres() { js "ObjC.import('CoreGraphics'); ObjC.deepUnwrap(ObjC.castRefToObject(\$.CGWindowListCopyWindowInfo(1, 0))).filter(w => w.kCGWindowOwnerPID == ${1:-0} && w.kCGWindowLayer == 0 && w.kCGWindowBounds.Width > 200).length"; }
+clic() { js "ObjC.import('CoreGraphics'); for (const t of [5, 1, 2]) { \$.CGEventPost(0, \$.CGEventCreateMouseEvent(null, t, {x: $1, y: $2}, 0)); delay(0.1) }" >/dev/null; }
 
-echo "--- installation"
+echo "--- Claude Desktop"
 sw_vers | tr '\n' ' '; uname -m
 adresse="$(curl -fsS https://formulae.brew.sh/api/cask/claude.json | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["url"], d["sha256"])')"
 curl -fsSL -o claude.zip "${adresse% *}"
 echo "${adresse#* }  claude.zip" | shasum -a 256 -c || exit 1
 ditto -xk claude.zip /Applications
 echo "Claude $(defaults read /Applications/Claude.app/Contents/Info CFBundleShortVersionString)"
-verifie "un fichier pris avec curl n'est pas mis en quarantaine" '! xattr claude.zip | grep -q quarantine'
 
-defaut="$HOME/Library/Application Support/Claude"
-perso="$HOME/.config-claude-perso/Claude"; travail="$HOME/.config-claude-travail/Claude"
-mkdir -p "$perso" "$travail"
+echo "--- installation"
+verifie "installe sans erreur" './installer-mac.sh "$dmg"'
+verifie "la fenêtre s'ouvre toute seule" 'attend 15 "[ \"\$(fenetres \$(pgrep -f ^$ruche))\" = 1 ]"'
+"$ruche" --version; lipo -archs "$ruche"; du -sh "$app" | cut -f1; ls -l "$dmg" | awk '{print $5 " octets"}'
+verifie "l'app est bien signée" 'codesign --verify --strict "$app"'
+verifie "aucun blocage de macOS" '! xattr -r "$app" | grep -q quarantine'
+photo 1-installee
 
-echo "--- trois comptes"
-open -n /Applications/Claude.app;                                         attend 'ouvert "$defaut"'
-open -n /Applications/Claude.app --args --user-data-dir="$perso";   attend 'ouvert "$perso"'
-open -n /Applications/Claude.app --args --user-data-dir="$travail"; attend 'ouvert "$travail"'
-sleep 12
-for c in defaut perso travail; do
-  d="${!c}"; verifie "$c est ouvert (pid $(pid "$d"))" 'ouvert "$d"'
-  echo "      fichiers : $(ls "$d" | wc -l | tr -d ' '), fenêtres : $(fenetres "$(pid "$d")" 2>&1)"
-done
-verifie "trois programmes différents" '[ "$(printf "%s\n" "$(pid "$defaut")" "$(pid "$perso")" "$(pid "$travail")" | sort -u | grep -c .)" = 3 ]'
-verifie "chaque compte a ses propres données" '[ -e "$perso/Preferences" ] && [ -e "$travail/Preferences" ] && [ -e "$defaut/Preferences" ]'
-ps -axo pid,command | grep "MacOS/Claude" | grep -v grep | cut -c1-150 | sed 's/^/      /'
-photo 1-trois-comptes
+echo "--- comptes"
+verifie "crée Perso" '[ "$("$ruche" new Perso)" = perso ]'
+verifie "crée Travail" '[ "$("$ruche" new Travail)" = travail ]'
+for id in claude perso travail; do seule launch $id; verifie "ouvre $id" 'attend 30 "ouverte $id"'; done
+sleep 8; liste
+c="$(pids "")"; p="$(pids perso)"; t="$(pids travail)"
+verifie "trois programmes, une fenêtre chacun" '[ "$(fenetres $c)$(fenetres $p)$(fenetres $t)" = 111 ]'
+photo 2-trois-comptes
+echo "      devant : $(devant), Perso : $p"
+seule launch perso; sleep 3
+verifie "rouvrir Perso le montre" '[ "$(devant)" = "$p" ]'
+verifie "sans en faire une copie" '[ "$(pids perso)" = "$p" ]'
+js "Application('System Events').processes.whose({unixId: $p})[0].windows[0].buttons.whose({subrole: 'AXCloseButton'})[0].click()" >/dev/null; sleep 2
+echo "      fenêtres de Perso après la croix : $(fenetres $p)"
+if [ "$(fenetres $p)" = 0 ]; then
+  seule launch perso
+  verifie "sa fenêtre fermée revient" 'attend 8 "[ \"\$(fenetres $p)\" = 1 ]"'
+else echo "À savoir, la croix n'a pas pu être essayée"; fi
+seule launch travail "claude://claude.ai/new?surface=chat&source=desktop_action"; sleep 2
+verifie "un lien arrive au bon compte" '[ "$(devant)" = "$t" ] && [ "$(pids travail)" = "$t" ]'
+verifie "un lien ne renvoie pas d'erreur" '"$ruche" launch travail "claude://claude.ai/new?surface=chat&source=desktop_action"'
 
-echo "--- remettre un compte devant"
-echo "      devant : $(devant), Perso : $(pid "$perso")"
-montre "$(pid "$perso")"; sleep 2
-verifie "Perso passe devant" '[ "$(devant)" = "$(pid "$perso")" ]'
+echo "--- double clic pour ouvrir"
+"$ruche" close travail; "$ruche" launch travail & "$ruche" launch travail & wait; sleep 6
+echo "      deux commandes en même temps : $(pids travail | grep -c .) programme(s)"
+
+echo "--- sauvegarde pendant que Claude tourne"
+d="$HOME/.config-claude-perso/Claude/claude-code-sessions/a/b"; h="$HOME/.claude/projects/-essai"; mkdir -p "$d" "$h"
+echo '{"sessionId":"local_1","cliSessionId":"11111111-1111-4111-8111-111111111111","cwd":"/essai","title":"Essai Mac","createdAt":1798500000000,"lastActivityAt":1798500000000}' > "$d/local_1.json"
+echo '{"type":"user","uuid":"u1","timestamp":"2026-12-29T10:00:00Z","message":{"role":"user","content":"Bonjour depuis Mac"}}' > "$h/11111111-1111-4111-8111-111111111111.jsonl"
+verifie "sauvegarde terminée" '"$ruche" backup | tee /dev/stderr | grep -q "Sauvegarde terminée"'
+rm "$d/local_1.json"
+s="$("$ruche" backups | awk '$3 == "perso" {print $4; exit}')"
+verifie "refuse de restaurer un compte ouvert" '! "$ruche" restore "$s" && [ ! -e "$d/local_1.json" ]'
+
+echo "--- sauvegarde automatique"
+"$ruche" settings backup=3 >/dev/null
+verifie "programmée toutes les 3 h" '[ "$(plutil -extract StartInterval raw "$agent")" = 10800 ] && launchctl print "$service" >/dev/null'
+avant="$("$ruche" backups | wc -l)"; echo '{"type":"user","uuid":"u2","message":{"role":"user","content":"Encore"}}' >> "$h/11111111-1111-4111-8111-111111111111.jsonl"
+launchctl kickstart "$service"
+verifie "elle marche" 'attend 15 "launchctl print $service | grep -q \"last exit code = 0\""'
+echo "      sauvegardes : $avant puis $("$ruche" backups | wc -l)"
+"$ruche" settings backup=0 >/dev/null
+verifie "retirée" '[ ! -e "$agent" ] && ! launchctl print "$service" >/dev/null 2>&1'
 
 echo "--- fermeture"
-p="$(pid "$travail")"
-verifie "Travail se ferme quand on le demande" '[ -n "$p" ] && kill -TERM "$p" && attend "! ouvert \"\$travail\""'
-verifie "les deux autres restent ouverts" 'ouvert "$defaut" && ouvert "$perso"'
-photo 2-apres-fermeture
+SECONDS=0; "$ruche" close perso
+verifie "ferme Perso en $SECONDS s" '! ouverte perso && [ -z "$(pids perso)" ]'
+verifie "les autres restent ouverts" 'ouverte claude && ouverte travail'
+"$ruche" restore "$s"
+verifie "restaure le compte fermé" '[ -e "$d/local_1.json" ]'
 
-echo "--- deuxième ouverture du même compte"
-open -n /Applications/Claude.app --args --user-data-dir="$perso"
-for t in 3 10 25; do sleep $((t == 3 ? 3 : t == 10 ? 7 : 15)); echo "      après $t s : $(combien "$perso") programme(s) pour Perso"; done
-verifie "Claude refuse seul le doublon" '[ "$(combien "$perso")" = 1 ]'
-photo 3-doublon
+echo "--- fenêtre de Ruche"
+"$ruche" close claude; "$ruche" close travail
+open "$app"; sleep 6; photo 3-ruche
+n="$(pgrep -f "^$ruche" | wc -l | tr -d ' ')"; verifie "une seule Ruche ($n)" '[ "$n" = 1 ]'
+echo "      mémoire : $(($(ps -o rss= -p "$(pgrep -f "^$ruche")") / 1024)) Mo"
+clic 130 262; sleep 2; clic 130 670; sleep 2; photo 4-parametres
+"$ruche" --new; sleep 3; photo 5-nouveau-compte
 
-for d in "$defaut" "$perso"; do for p in $(pids "$d"); do kill -TERM "$p"; done; done
+echo "--- mise à jour pendant que Ruche est ouverte"
+"$ruche" settings backup=3 >/dev/null; r="$(pgrep -f "^$ruche")"
+verifie "installe par-dessus" './installer-mac.sh "$dmg"'
+sleep 4
+verifie "l'ancienne fenêtre a laissé la place" '! kill -0 $r 2>/dev/null && [ "$(pgrep -f "^$ruche" | grep -c .)" = 1 ]'
+verifie "comptes et réglages gardés" 'liste | grep -q ^travail && launchctl print "$service" >/dev/null'
+
+echo "--- fichier pris avec un navigateur"
+"$ruche" settings backup=0 >/dev/null
+xattr -w com.apple.quarantine "0081;00000000;Safari;" "$dmg"
+echo "      avis de macOS : $(hdiutil attach -nobrowse -readonly -mountpoint /tmp/image "$dmg" >/dev/null; spctl -a -vv /tmp/image/Ruche.app 2>&1 | tr '\n' ' '; hdiutil detach -quiet /tmp/image)"
+
+for x in claude perso travail; do "$ruche" close $x; done
 echo "$echecs échec(s)"; [ $echecs = 0 ]
