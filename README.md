@@ -12,18 +12,26 @@ Application native et légère, en Rust et Slint : environ 20 Mo de mémoire fen
 Tes données restent sur ton ordinateur. Projet indépendant, sans lien avec Anthropic ; Claude est une marque d'Anthropic.
 Créé par [Salim](https://salim.altplus.dev/).
 
-## Installer (Linux)
+## Installer
 
-Il faut Claude Desktop et un Linux 64 bits (Ubuntu 22.04 ou plus récent, ou équivalent).
-Télécharge le `.deb`, le `.rpm` ou l'archive sur [ruche.altplus.dev/telecharger](https://ruche.altplus.dev/telecharger).
+Il faut [Claude Desktop](https://claude.ai/download). Tout se télécharge sur [ruche.altplus.dev/telecharger](https://ruche.altplus.dev/telecharger).
 
-Ou depuis le code source, avec [Rust](https://rustup.rs) :
+- **Linux** 64 bits (Ubuntu 22.04 ou plus récent, ou équivalent) : `.deb`, `.rpm` ou archive.
+- **Windows** 10 ou 11, 64 bits : version bêta. L'app n'est pas encore signée, Windows peut donc afficher un avertissement.
+- **macOS** : à venir.
+
+Sous Linux, depuis le code source, avec [Rust](https://rustup.rs) :
 
     cargo build --release
     ./installer-linux.sh
 
-`ruche --help` liste les commandes. Windows et macOS sont prévus dans l'architecture, mais pas encore testés :
-`platform/windows.rs` et `platform/macos.rs` n'ouvrent que l'instance par défaut.
+`ruche --help` liste les commandes. Le code de la version Windows est dans la branche
+[`windows`](https://github.com/artsiders/ruche/tree/windows).
+
+## Un problème ?
+
+Écris-moi sur [WhatsApp](https://wa.me/237677417638), par [e-mail](mailto:salim.artsider@gmail.com?subject=Ruche)
+ou ouvre une [issue](https://github.com/artsiders/ruche/issues). Donne ton système, la version de Ruche et une capture si possible.
 
 ## Sauvegardes
 
