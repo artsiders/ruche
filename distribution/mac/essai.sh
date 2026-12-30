@@ -6,8 +6,16 @@ set -u
 sortie="$PWD/sortie"; mkdir -p "$sortie"; echecs=0
 verifie() { if eval "$2"; then echo "OK     $1"; else echo "ECHEC  $1"; echecs=$((echecs + 1)); fi; }
 photo() { screencapture -x "$sortie/$1.png" || echo "À savoir, capture $1 impossible"; }
-pid() { readlink "$1/SingletonLock" 2>/dev/null | sed 's/.*-//'; }
-ouvert() { local p; p="$(pid "$1")"; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
+# Sur Mac, Claude ne laisse pas de fichier SingletonLock : on lit la commande des programmes ouverts.
+pids() {
+  local fin="/MacOS/Claude"; [ "$1" = "$defaut" ] || fin="/MacOS/Claude --user-data-dir=$1"
+  ps -axo pid=,command= | FIN="$fin" awk '{p=$1; sub(/^ *[0-9]+ +/, ""); f=ENVIRON["FIN"]; if (length($0) >= length(f) && substr($0, length($0)-length(f)+1) == f) print p}'
+}
+pid() { pids "$1" | head -1; }
+ouvert() { [ -n "$(pid "$1")" ]; }
+combien() { pids "$1" | grep -c .; }
+devant() { osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier"; }
+montre() { osascript -l JavaScript -e "ObjC.import('AppKit'); \$.NSRunningApplication.runningApplicationWithProcessIdentifier($1).activateWithOptions(3)"; }
 attend() { for _ in $(seq 40); do eval "$1" && return 0; sleep 0.5; done; return 1; }
 fenetres() { osascript -l JavaScript -e "ObjC.import('CoreGraphics'); ObjC.deepUnwrap(ObjC.castRefToObject(\$.CGWindowListCopyWindowInfo(1, 0))).filter(w => w.kCGWindowOwnerPID == ${1:-0} && w.kCGWindowLayer == 0 && w.kCGWindowBounds.Width > 200).length"; }
 
@@ -38,10 +46,10 @@ verifie "chaque compte a ses propres données" '[ -e "$perso/Preferences" ] && [
 ps -axo pid,command | grep "MacOS/Claude" | grep -v grep | cut -c1-150 | sed 's/^/      /'
 photo 1-trois-comptes
 
-echo "--- deuxième ouverture du même compte"
-avant="$(pid "$perso")"
-open -n /Applications/Claude.app --args --user-data-dir="$perso"; sleep 6
-verifie "Perso reste une seule fois ouvert" '[ "$(pid "$perso")" = "$avant" ] && [ "$(pgrep -f "MacOS/Claude.*config-claude-perso" | wc -l | tr -d " ")" = 1 ]'
+echo "--- remettre un compte devant"
+echo "      devant : $(devant), Perso : $(pid "$perso")"
+montre "$(pid "$perso")"; sleep 2
+verifie "Perso passe devant" '[ "$(devant)" = "$(pid "$perso")" ]'
 
 echo "--- fermeture"
 p="$(pid "$travail")"
@@ -49,5 +57,11 @@ verifie "Travail se ferme quand on le demande" '[ -n "$p" ] && kill -TERM "$p" &
 verifie "les deux autres restent ouverts" 'ouvert "$defaut" && ouvert "$perso"'
 photo 2-apres-fermeture
 
-for d in "$defaut" "$perso"; do p="$(pid "$d")"; [ -n "$p" ] && kill -TERM "$p"; done
+echo "--- deuxième ouverture du même compte"
+open -n /Applications/Claude.app --args --user-data-dir="$perso"
+for t in 3 10 25; do sleep $((t == 3 ? 3 : t == 10 ? 7 : 15)); echo "      après $t s : $(combien "$perso") programme(s) pour Perso"; done
+verifie "Claude refuse seul le doublon" '[ "$(combien "$perso")" = 1 ]'
+photo 3-doublon
+
+for d in "$defaut" "$perso"; do for p in $(pids "$d"); do kill -TERM "$p"; done; done
 echo "$echecs échec(s)"; [ $echecs = 0 ]
