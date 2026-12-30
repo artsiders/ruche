@@ -2,7 +2,7 @@
 name: Essai Windows
 on:
   push:
-    branches: [windows]
+    branches: [windows, store]
   workflow_dispatch:
 permissions:
   contents: read

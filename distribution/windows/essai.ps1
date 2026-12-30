@@ -80,6 +80,8 @@ Verifie 'restaure le compte fermé' (Test-Path "$d\local_1.json")
 $env:RUCHE_VERSION_URL = "file:///$("$PWD".Replace('\', '/'))/nouvelle.json"
 $p = Start-Process $ruche -PassThru; Start-Sleep 5
 Verifie "fenêtre ouverte, $([int]($p.WorkingSet64/1MB)) Mo" (-not $p.HasExited)
+Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int n); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr h);'
+$p.Refresh(); [W.U]::ShowWindow($p.MainWindowHandle, 3) | Out-Null; [W.U]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; Start-Sleep 2
 Photo '2-ruche'
 $q = Start-Process $ruche -PassThru; Start-Sleep 3
 Verifie 'une seule fenêtre à la fois' ($q.HasExited -and -not $p.HasExited)
