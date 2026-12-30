@@ -1,0 +1,46 @@
+# Premier essai sur Mac : Claude Desktop avec plusieurs comptes, et compilation de Ruche.
+name: Essai Mac
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  claude:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - run: distribution/mac/essai.sh
+        timeout-minutes: 8
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures
+          path: sortie
+  compile:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: mac-${{ hashFiles('Cargo.lock') }}
+      - run: cargo build --locked --release -p ruche
+      - name: Fenêtre de Ruche
+        run: |
+          mkdir -p sortie; ls -l target/release/ruche; file target/release/ruche
+          target/release/ruche & p=$!
+          sleep 6; screencapture -x sortie/ruche.png || true
+          if kill -0 $p; then echo "OK     la fenêtre reste ouverte"; kill $p; else echo "ECHEC  Ruche s'est fermée"; exit 1; fi
+      - if: always()
+        run: cargo test --locked -p ruche-core -p ruche
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ruche
+          path: sortie
