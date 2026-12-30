@@ -13,7 +13,7 @@ Ruche te prévient maintenant quand une nouvelle version sort : un clic ouvre la
 
 Il faut [Claude Desktop](https://claude.ai/download).
 
-**Windows** : l'installateur n'est pas encore signé. Si un avertissement s'affiche, clique sur « Informations complémentaires », puis « Exécuter quand même ». Toutes les fenêtres Claude partagent la même icône dans la barre des tâches, et Ruche n'a pas d'icône près de l'horloge.
+**Windows** : si un avertissement s'affiche, clique sur « Informations complémentaires », puis « Exécuter quand même ».
 
 Un problème ? [Raconte-le ici](https://github.com/artsiders/ruche/issues), sans partager tes chats privés. Pour vérifier les fichiers sous Linux : `sha256sum -c SHA256SUMS --ignore-missing`.
 

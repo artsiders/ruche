@@ -17,16 +17,15 @@ Créé par [Salim](https://salim.altplus.dev/).
 Il faut [Claude Desktop](https://claude.ai/download). Tout se télécharge sur [ruche.altplus.dev/telecharger](https://ruche.altplus.dev/telecharger).
 
 - **Linux** 64 bits (Ubuntu 22.04 ou plus récent, ou équivalent) : `.deb`, `.rpm` ou archive.
-- **Windows** 10 ou 11, 64 bits : version bêta. L'app n'est pas encore signée, Windows peut donc afficher un avertissement.
-- **macOS** : à venir.
+- **Windows** 10 ou 11, 64 bits : version bêta.
+- **Mac** : macOS 13 ou plus récent, puce Apple ou Intel, version bêta.
 
 Sous Linux, depuis le code source, avec [Rust](https://rustup.rs) :
 
     cargo build --release
     ./installer-linux.sh
 
-`ruche --help` liste les commandes. Le code de la version Windows est dans la branche
-[`windows`](https://github.com/artsiders/ruche/tree/windows).
+`ruche --help` liste les commandes.
 
 ## Un problème ?
 

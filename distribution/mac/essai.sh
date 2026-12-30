@@ -10,14 +10,15 @@ verifie() { if eval "$2"; then echo "OK     $1"; else echo "ECHEC  $1"; echecs=$
 photo() { screencapture -x "$sortie/$1.png" || echo "À savoir, capture $1 impossible"; }
 attend() { for _ in $(seq $(($1 * 2))); do eval "$2" && return 0; sleep 0.5; done; return 1; }
 liste() { "$ruche" list; }
-ouverte() { liste | grep -q "^$1  ouverte"; }
+ouverte() { local l; l="$(liste)"; grep -q "^$1  ouverte" <<<"$l"; }
 # Lancée par macOS et non par ce terminal, Ruche n'a que ses propres autorisations.
-seule() { open -n -W "$app" --args "$@"; }
+seule() { open -n "$app" --args "$@"; sleep 2; }
 js() { osascript -l JavaScript -e "$1" 2>&1; }
-pids() { ps -axo pid=,command= | awk -v d="$1" '/MacOS\/Claude( |$)/ && ((d == "" && !/--user-data-dir/) || (d != "" && index($0, "config-claude-" d "/"))) {print $1}'; }
+pids() { ps -axo pid=,command= | awk -v d="$1" '!/Claude Helper/ && /MacOS\/Claude( |$)/ && ((d == "" && !/--user-data-dir/) || (d != "" && index($0, "config-claude-" d "/"))) {print $1}'; }
 devant() { js "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier"; }
 fenetres() { js "ObjC.import('CoreGraphics'); ObjC.deepUnwrap(ObjC.castRefToObject(\$.CGWindowListCopyWindowInfo(1, 0))).filter(w => w.kCGWindowOwnerPID == ${1:-0} && w.kCGWindowLayer == 0 && w.kCGWindowBounds.Width > 200).length"; }
-clic() { js "ObjC.import('CoreGraphics'); for (const t of [5, 1, 2]) { \$.CGEventPost(0, \$.CGEventCreateMouseEvent(null, t, {x: $1, y: $2}, 0)); delay(0.1) }" >/dev/null; }
+# Clique dans la fenêtre de Ruche, à cette distance de son coin.
+clic() { js "ObjC.import('CoreGraphics'); const f = ObjC.deepUnwrap(ObjC.castRefToObject(\$.CGWindowListCopyWindowInfo(1, 0))).find(w => w.kCGWindowOwnerPID == $(pgrep -f "^$ruche" | head -1) && w.kCGWindowLayer == 0).kCGWindowBounds; for (const t of [5, 5, ${3:-1, 2}]) { \$.CGEventPost(0, \$.CGEventCreateMouseEvent(null, t, {x: f.X + $1, y: f.Y + $2}, 0)); delay(0.1) }"; }
 
 echo "--- Claude Desktop"
 sw_vers | tr '\n' ' '; uname -m
@@ -57,10 +58,6 @@ seule launch travail "claude://claude.ai/new?surface=chat&source=desktop_action"
 verifie "un lien arrive au bon compte" '[ "$(devant)" = "$t" ] && [ "$(pids travail)" = "$t" ]'
 verifie "un lien ne renvoie pas d'erreur" '"$ruche" launch travail "claude://claude.ai/new?surface=chat&source=desktop_action"'
 
-echo "--- double clic pour ouvrir"
-"$ruche" close travail; "$ruche" launch travail & "$ruche" launch travail & wait; sleep 6
-echo "      deux commandes en même temps : $(pids travail | grep -c .) programme(s)"
-
 echo "--- sauvegarde pendant que Claude tourne"
 d="$HOME/.config-claude-perso/Claude/claude-code-sessions/a/b"; h="$HOME/.claude/projects/-essai"; mkdir -p "$d" "$h"
 echo '{"sessionId":"local_1","cliSessionId":"11111111-1111-4111-8111-111111111111","cwd":"/essai","title":"Essai Mac","createdAt":1798500000000,"lastActivityAt":1798500000000}' > "$d/local_1.json"
@@ -89,10 +86,14 @@ verifie "restaure le compte fermé" '[ -e "$d/local_1.json" ]'
 
 echo "--- fenêtre de Ruche"
 "$ruche" close claude; "$ruche" close travail
-open "$app"; sleep 6; photo 3-ruche
+printf 'quit \n' | nc -U -w 1 "${TMPDIR:-/tmp}/ruche.sock"; sleep 2
+open "$app"; sleep 5; photo 3-ruche
 n="$(pgrep -f "^$ruche" | wc -l | tr -d ' ')"; verifie "une seule Ruche ($n)" '[ "$n" = 1 ]'
 echo "      mémoire : $(($(ps -o rss= -p "$(pgrep -f "^$ruche")") / 1024)) Mo"
-clic 130 262; sleep 2; clic 130 670; sleep 2; photo 4-parametres
+clic 216 181 "1, 2, 1, 2"; sleep 8
+verifie "un double clic ouvre le compte une seule fois ($(pids "" | grep -c .))" '[ "$(pids "" | grep -c .)" = 1 ]'
+open "$app"; sleep 1; photo 4-compte-ouvert
+clic 90 713; sleep 2; photo 6-parametres
 "$ruche" --new; sleep 3; photo 5-nouveau-compte
 
 echo "--- mise à jour pendant que Ruche est ouverte"
@@ -100,7 +101,7 @@ echo "--- mise à jour pendant que Ruche est ouverte"
 verifie "installe par-dessus" './installer-mac.sh "$dmg"'
 sleep 4
 verifie "l'ancienne fenêtre a laissé la place" '! kill -0 $r 2>/dev/null && [ "$(pgrep -f "^$ruche" | grep -c .)" = 1 ]'
-verifie "comptes et réglages gardés" 'liste | grep -q ^travail && launchctl print "$service" >/dev/null'
+verifie "comptes et réglages gardés" 'grep -q ^travail <<<"$(liste)" && launchctl print "$service" >/dev/null'
 
 echo "--- fichier pris avec un navigateur"
 "$ruche" settings backup=0 >/dev/null
