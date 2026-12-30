@@ -19,7 +19,7 @@ foreach ($variante in 'normal', 'etendu') {
     }
     Set-Content -Encoding utf8NoBOM "$d\AppxManifest.xml" $m
     $f = "paquets\ruche-$variante-$version.msix"
-    & "$kit\makeappx.exe" pack /q /o /d $d /p $f
+    & "$kit\makeappx.exe" pack /o /d $d /p $f | Select-Object -Last 1
     & "$kit\signtool.exe" sign /q /fd SHA256 /sha1 $cert.Thumbprint $f
   }
 }
