@@ -1,0 +1,83 @@
+# Essaie Ruche au format du Microsoft Store. N'envoie rien à Microsoft.
+name: Essai Store
+on:
+  push:
+    branches: [store]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paquet:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: compile-${{ hashFiles('Cargo.lock') }}
+      - run: cargo build --locked --release -p ruche
+        env:
+          RUSTFLAGS: -Ctarget-feature=+crt-static
+      - shell: pwsh
+        env:
+          PYTHONUTF8: 1
+        run: |
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          New-Item -ItemType Directory -Force sortie | Out-Null
+          Copy-Item target/release/ruche.exe sortie
+          python distribution/licences.py x86_64-pc-windows-msvc | Out-File -Encoding utf8 sortie/LICENCES-TIERCES.txt
+          ./distribution/windows/store/paquet.ps1 sortie
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paquets
+          path: paquets
+          if-no-files-found: error
+  essai:
+    needs: paquet
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        variante: [normal, etendu]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: paquets
+          path: paquets
+      - run: ./distribution/windows/store/essai.ps1 paquets ${{ matrix.variante }}
+        timeout-minutes: 9
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures-${{ matrix.variante }}
+          path: sortie
+  controle:
+    # Les contrôles que Microsoft propose de passer avant l'envoi.
+    needs: paquet
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: paquets
+          path: paquets
+      - shell: pwsh
+        run: |
+          Import-Certificate paquets\essai.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          if (-not (Test-Path $kit)) { 'Kit absent'; exit 1 }
+          & $kit reset
+          & $kit test -appxpackagepath (Get-ChildItem paquets\ruche-normal-0*.msix).FullName -reportoutputpath "$PWD\rapport.xml"
+          [xml]$r = Get-Content rapport.xml
+          "Résultat : $($r.REPORT.OVERALL_RESULT)"
+          foreach ($t in $r.SelectNodes('//TEST')) { "$($t.RESULT.InnerText)  $($t.NAME)"; foreach ($m in $t.SelectNodes('.//MESSAGE')) { "      $($m.TEXT)" } }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: rapport
+          path: rapport.xml

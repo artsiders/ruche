@@ -135,6 +135,13 @@ pub fn set_tray(_on: bool) -> io::Result<()> {
 
 // ------------------------------------------------------------------ sauvegardes automatiques
 
+/// Installée depuis le Microsoft Store, Ruche change de dossier à chaque version ; son alias, non.
+fn own_exe() -> io::Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    let store = exe.components().any(|c| c.as_os_str().eq_ignore_ascii_case("WindowsApps"));
+    Ok(if store { local().join("Microsoft\\WindowsApps\\ruche.exe") } else { exe })
+}
+
 /// Programme les sauvegardes avec le Planificateur de tâches ; 0 les arrête.
 pub fn schedule_backups(hours: u32) -> io::Result<()> {
     if hours == 0 {
@@ -143,7 +150,7 @@ pub fn schedule_backups(hours: u32) -> io::Result<()> {
         }
         return schtasks(&["/Delete", "/F", "/TN", TASK]);
     }
-    let exe = std::env::current_exe()?.to_string_lossy().replace('&', "&amp;").replace('<', "&lt;");
+    let exe = own_exe()?.to_string_lossy().replace('&', "&amp;").replace('<', "&lt;");
     // En XML, car la commande simple ne marche pas sur batterie et ne rattrape pas un passage manqué.
     let xml = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n\

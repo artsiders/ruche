@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NOM, EDITEUR, VERSION et les deux blocs « etendu » sont remplis par paquet.ps1. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop desktop6 rescap">
+  <Identity Name="NOM" Publisher="EDITEUR" Version="VERSION" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Ruche</DisplayName>
+    <PublisherDisplayName>Salim Njikam</PublisherDisplayName>
+    <Logo>images\StoreLogo.png</Logo>
+    <!--etendu:proprietes-->
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources><Resource Language="fr-FR" /></Resources>
+  <Applications>
+    <Application Id="Ruche" Executable="ruche.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Ruche" Description="Plusieurs comptes Claude Desktop, ouverts en même temps."
+        BackgroundColor="transparent" Square150x150Logo="images\Square150x150Logo.png" Square44x44Logo="images\Square44x44Logo.png" />
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="ruche.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias><desktop:ExecutionAlias Alias="ruche.exe" /></uap3:AppExecutionAlias>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <!--etendu:capacite-->
+  </Capabilities>
+</Package>
