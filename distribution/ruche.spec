@@ -12,7 +12,7 @@ URL: https://ruche.altplus.dev/
 # Chargées à l'ouverture, donc invisibles pour la détection automatique.
 Requires: libfontconfig.so.1()(64bit), libxkbcommon.so.0()(64bit), libxkbcommon-x11.so.0()(64bit)
 Requires: libX11.so.6()(64bit), libX11-xcb.so.1()(64bit), libXcursor.so.1()(64bit), libXi.so.6()(64bit)
-Recommends: xdg-utils, zenity
+Recommends: xdg-utils, zenity, curl
 
 %description
 Chaque compte s'ouvre dans sa propre fenêtre Claude Desktop.

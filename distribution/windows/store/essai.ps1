@@ -1,6 +1,6 @@
 # Essaie le paquet MSIX avec le vrai Claude Desktop. Ce script tourne hors du paquet : il voit les vrais fichiers.
-#   essai.ps1 DOSSIER_DES_PAQUETS normal|etendu
-param([string]$paquets, [string]$variante)
+#   essai.ps1 DOSSIER_DES_PAQUETS
+param([string]$paquets)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force sortie | Out-Null
 $ruche = "$env:LOCALAPPDATA\Microsoft\WindowsApps\ruche.exe"
@@ -17,7 +17,7 @@ function Photo($nom) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size)
-  $i.Save("$PWD\sortie\$variante-$nom.png")
+  $i.Save("$PWD\sortie\$nom.png")
 }
 function Carte($dossier, $n) {
   New-Item -ItemType Directory -Force $dossier | Out-Null
@@ -34,9 +34,9 @@ Add-AppxPackage -Path Claude.msix
 
 "--- installation"
 Import-Certificate "$paquets\essai.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-$premier = Get-ChildItem "$paquets\ruche-$variante-0*.msix"
+$premier = Get-ChildItem "$paquets\ruche-essai-1*.msix"
 Add-AppxPackage -Path $premier.FullName
-$p = Get-AppxPackage SalimNjikam.RucheEssai
+$p = Get-AppxPackage SalimNjikam.RucheDesktop
 Verifie "paquet installé ($($p.Version))" ([bool]$p)
 Verifie 'commande ruche présente' (Test-Path $ruche)
 Verifie 'répond à --version' ((Ruche --version) -match '^ruche \d')
@@ -83,16 +83,25 @@ Tache | Start-ScheduledTask; Start-Sleep 8
 Verifie "tâche réussie ($((Tache | Get-ScheduledTaskInfo).LastTaskResult))" ((Tache | Get-ScheduledTaskInfo).LastTaskResult -eq 0)
 Verifie 'la tâche a ajouté une sauvegarde' (@(Get-ChildItem "$env:USERPROFILE\claude-backups" -Recurse -File).Count -gt $avant)
 
+$xml = [xml](Export-ScheduledTask -TaskName $tacheNom)
+$fin = [datetime]$xml.Task.Triggers.TimeTrigger.EndBoundary
+Verifie "la tâche s'effacera seule ($fin)" (($fin - (Get-Date)).TotalDays -gt 58 -and $xml.Task.Settings.DeleteExpiredTaskAfter -eq 'PT0S')
+(Get-Item "$env:APPDATA\Ruche\tache").LastWriteTime = (Get-Date).AddDays(-8)
+Tache | Start-ScheduledTask; Start-Sleep 8
+$apres = [datetime]([xml](Export-ScheduledTask -TaskName $tacheNom)).Task.Triggers.TimeTrigger.EndBoundary
+Verifie 'une sauvegarde repousse cette date' ($apres -gt $fin)
+
 "--- fenêtre"
 Start-Process "shell:AppsFolder\$($p.PackageFamilyName)!Ruche"
 Verifie 'ouvre depuis le menu Démarrer' (Attends 15 { [bool](Get-Process ruche -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) })
+Get-Process claude, claude-desktop -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | ForEach-Object { $_.CloseMainWindow() | Out-Null }
 Start-Sleep 3; Photo '2-ruche'
 Start-Process $ruche; Start-Sleep 4
 Verifie 'une seule fenêtre à la fois' (@(Get-Process ruche -ErrorAction SilentlyContinue).Count -eq 1)
 
 "--- mise à jour pendant que Ruche et Travail sont ouverts"
-Add-AppxPackage -Path "$paquets\ruche-$variante-9.0.0.0.msix" -ForceApplicationShutdown
-Verifie 'nouvelle version installée' ((Get-AppxPackage SalimNjikam.RucheEssai).Version -eq '9.0.0.0')
+Add-AppxPackage -Path "$paquets\ruche-essai-9.0.0.0.msix" -ForceApplicationShutdown
+Verifie 'nouvelle version installée' ((Get-AppxPackage SalimNjikam.RucheDesktop).Version -eq '9.0.0.0')
 Verifie 'Travail est resté ouvert' (Ouverte travail)
 Verifie 'comptes gardés' ((Ruche list) -match 'perso')
 Tache | Start-ScheduledTask; Start-Sleep 6
@@ -100,10 +109,10 @@ Verifie 'tâche réussie après mise à jour' ((Tache | Get-ScheduledTaskInfo).L
 Ruche close travail
 
 "--- désinstallation"
-Get-AppxPackage SalimNjikam.RucheEssai | Remove-AppxPackage; Start-Sleep 3
+Get-AppxPackage SalimNjikam.RucheDesktop | Remove-AppxPackage; Start-Sleep 3
 Verifie 'commande retirée' (-not (Test-Path $ruche))
 Verifie 'comptes et sauvegardes gardés' ((Test-Path "$dp\local_1.json") -and (Test-Path "$env:USERPROFILE\claude-backups"))
-"À savoir, tâche encore là : $([bool](Tache))"
+"À savoir, tâche de sauvegarde encore là : $([bool](Tache))"
 "À savoir, liste des comptes encore là : $(Test-Path "$env:APPDATA\Ruche")"
 "$script:echecs échec(s)"
 exit $script:echecs

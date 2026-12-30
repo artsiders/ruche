@@ -3698,7 +3698,7 @@ dependencies = [
 
 [[package]]
 name = "ruche"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "fontique",
@@ -3712,7 +3712,7 @@ dependencies = [
 
 [[package]]
 name = "ruche-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "flate2",
@@ -3727,7 +3727,7 @@ dependencies = [
 
 [[package]]
 name = "ruche-tray"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "ksni",
  "ruche-core",

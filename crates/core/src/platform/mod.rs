@@ -24,6 +24,22 @@ pub fn backups_dir() -> PathBuf {
     std::env::var_os("CLAUDE_HUB_BACKUPS").map_or_else(|| home().join("claude-backups"), PathBuf::from)
 }
 
+/// Installée depuis le Microsoft Store, qui se charge des mises à jour.
+pub fn from_store() -> bool {
+    cfg!(windows) && std::env::current_exe().is_ok_and(|exe| exe.components().any(|c| c.as_os_str().eq_ignore_ascii_case("WindowsApps")))
+}
+
+/// Le Store désinstalle sans prévenir : la tâche de sauvegarde s'efface alors seule, à une date que
+/// Ruche repousse tant qu'elle est là.
+pub fn renew_backups(hours: u32) -> std::io::Result<()> {
+    #[cfg(windows)]
+    if hours > 0 && from_store() && imp::backups_expire_soon() {
+        return schedule_backups(hours);
+    }
+    let _ = hours;
+    Ok(())
+}
+
 /// Crée une instance et ses raccourcis dans le système.
 pub fn create(label: &str, initials: &str, color: (u8, u8, u8)) -> std::io::Result<crate::Instance> {
     let instance = crate::instances::create(label, initials, color)?;

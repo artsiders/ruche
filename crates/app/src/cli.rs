@@ -35,7 +35,10 @@ pub fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
             }
             Ok(())
         }
-        ["backup", "--auto"] => backup::backup(&instances::load(), Kind::Auto).map(|r| println!("{}", describe(&r))).map_err(Into::into),
+        ["backup", "--auto"] => {
+            println!("{}", describe(&backup::backup(&instances::load(), Kind::Auto)?));
+            Ok(platform::renew_backups(Settings::load().backup_hours)?)
+        }
         ["backup"] => backup::backup(&instances::load(), Kind::Manual).map(|r| println!("{}", describe(&r))).map_err(Into::into),
         ["backup", id] => backup::backup(&[find(id)?], Kind::Manual).map(|r| println!("{}", describe(&r))).map_err(Into::into),
         ["backups"] => {

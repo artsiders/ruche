@@ -47,22 +47,18 @@ jobs:
     needs: paquet
     runs-on: windows-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        variante: [normal, etendu]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: paquets
           path: paquets
-      - run: ./distribution/windows/store/essai.ps1 paquets ${{ matrix.variante }}
+      - run: ./distribution/windows/store/essai.ps1 paquets
         timeout-minutes: 9
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: captures-${{ matrix.variante }}
+          name: captures-store
           path: sortie
   controle:
     # Les contrôles que Microsoft propose de passer avant l'envoi.
@@ -80,7 +76,7 @@ jobs:
           $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
           if (-not (Test-Path $kit)) { 'Kit absent'; exit 1 }
           & $kit reset
-          & $kit test -appxpackagepath (Get-ChildItem paquets\ruche-normal-0*.msix).FullName -reportoutputpath "$PWD\rapport.xml"
+          & $kit test -appxpackagepath (Get-ChildItem paquets\ruche-essai-1*.msix).FullName -reportoutputpath "$PWD\rapport.xml"
           [xml]$r = Get-Content rapport.xml
           "Résultat : $($r.REPORT.OVERALL_RESULT)"
           foreach ($t in $r.SelectNodes('//TEST')) { "$($t.RESULT.InnerText)  $($t.NAME)"; foreach ($m in $t.SelectNodes('.//MESSAGE')) { "      $($m.TEXT)" } }

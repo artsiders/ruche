@@ -76,6 +76,8 @@ Ruche restore $s.Trim()
 Verifie 'restaure le compte fermé' (Test-Path "$d\local_1.json")
 
 "--- fenêtre de Ruche"
+'{"windows": "9.9.9"}' | Set-Content -Encoding utf8NoBOM nouvelle.json
+$env:RUCHE_VERSION_URL = "file:///$("$PWD".Replace('\', '/'))/nouvelle.json"
 $p = Start-Process $ruche -PassThru; Start-Sleep 5
 Verifie "fenêtre ouverte, $([int]($p.WorkingSet64/1MB)) Mo" (-not $p.HasExited)
 Photo '2-ruche'

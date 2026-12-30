@@ -4,7 +4,7 @@ Architecture: amd64
 Maintainer: Salim Njikam <97487847+artsiders@users.noreply.github.com>
 Installed-Size: @TAILLE@
 Depends: libc6 (>= 2.35), libgcc-s1, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libx11-xcb1, libxcursor1, libxi6
-Recommends: xdg-utils, zenity | kdialog
+Recommends: xdg-utils, curl | wget, zenity | kdialog
 Suggests: claude-desktop
 Section: utils
 Priority: optional

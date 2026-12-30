@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NOM, EDITEUR, VERSION et les deux blocs « etendu » sont remplis par paquet.ps1. -->
+<!-- L'identité vient de Partner Center. VERSION est remplie par paquet.ps1.
+     Ruche restaure des fichiers dans le dossier de Claude, sous AppData. Windows y isole les apps du Store :
+     la restauration irait dans une copie que Claude ne voit pas, d'où FileSystemWriteVirtualization. -->
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
@@ -7,12 +9,12 @@
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 desktop desktop6 rescap">
-  <Identity Name="NOM" Publisher="EDITEUR" Version="VERSION" ProcessorArchitecture="x64" />
+  <Identity Name="SalimNjikam.RucheDesktop" Publisher="CN=EEB4C740-4ABD-4D31-A19A-71ADB6DC7DC5" Version="VERSION" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Ruche</DisplayName>
+    <DisplayName>Ruche Desktop</DisplayName>
     <PublisherDisplayName>Salim Njikam</PublisherDisplayName>
     <Logo>images\StoreLogo.png</Logo>
-    <!--etendu:proprietes-->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
@@ -31,6 +33,6 @@
   </Applications>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <!--etendu:capacite-->
+    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
 </Package>

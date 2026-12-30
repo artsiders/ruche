@@ -138,8 +138,17 @@ pub fn set_tray(_on: bool) -> io::Result<()> {
 /// Installée depuis le Microsoft Store, Ruche change de dossier à chaque version ; son alias, non.
 fn own_exe() -> io::Result<PathBuf> {
     let exe = std::env::current_exe()?;
-    let store = exe.components().any(|c| c.as_os_str().eq_ignore_ascii_case("WindowsApps"));
-    Ok(if store { local().join("Microsoft\\WindowsApps\\ruche.exe") } else { exe })
+    Ok(if super::from_store() { local().join("Microsoft\\WindowsApps\\ruche.exe") } else { exe })
+}
+
+/// Trace de la dernière programmation, pour savoir quand la refaire.
+fn scheduled() -> PathBuf {
+    config_dir().join("tache")
+}
+
+pub fn backups_expire_soon() -> bool {
+    let age = std::fs::metadata(scheduled()).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+    age.is_none_or(|a| a > Duration::from_secs(7 * 86_400))
 }
 
 /// Programme les sauvegardes avec le Planificateur de tâches ; 0 les arrête.
@@ -152,12 +161,18 @@ pub fn schedule_backups(hours: u32) -> io::Result<()> {
     }
     let exe = own_exe()?.to_string_lossy().replace('&', "&amp;").replace('<', "&lt;");
     // En XML, car la commande simple ne marche pas sur batterie et ne rattrape pas un passage manqué.
+    let (end, delete) = if super::from_store() {
+        let day = chrono::Local::now() + chrono::TimeDelta::days(60);
+        (format!("<EndBoundary>{}</EndBoundary>", day.format("%Y-%m-%dT%H:%M:%S")), "<DeleteExpiredTaskAfter>PT0S</DeleteExpiredTaskAfter>")
+    } else {
+        (String::new(), "")
+    };
     let xml = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n\
          <Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\
          <Triggers><TimeTrigger><Repetition><Interval>PT{hours}H</Interval></Repetition>\
-         <StartBoundary>2026-01-01T00:10:00</StartBoundary></TimeTrigger></Triggers>\
-         <Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\
+         <StartBoundary>2026-01-01T00:10:00</StartBoundary>{end}</TimeTrigger></Triggers>\
+         <Settings>{delete}<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\
          <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\
          <StartWhenAvailable>true</StartWhenAvailable><Priority>8</Priority></Settings>\
          <Actions><Exec><Command>{exe}</Command><Arguments>backup --auto</Arguments></Exec></Actions></Task>"
@@ -167,6 +182,9 @@ pub fn schedule_backups(hours: u32) -> io::Result<()> {
     crate::settings::write_atomic(&file, &bytes)?;
     let done = schtasks(&["/Create", "/F", "/TN", TASK, "/XML", &file.to_string_lossy()]);
     let _ = std::fs::remove_file(file);
+    if done.is_ok() {
+        crate::settings::write_atomic(&scheduled(), b"")?;
+    }
     done
 }
 
