@@ -54,8 +54,9 @@ if [ "$(fenetres $p)" = 0 ]; then
   seule launch perso
   verifie "sa fenêtre fermée revient" 'attend 8 "[ \"\$(fenetres $p)\" = 1 ]"'
 else echo "À savoir, la croix n'a pas pu être essayée"; fi
-seule launch travail "claude://claude.ai/new?surface=chat&source=desktop_action"; sleep 2
-verifie "un lien arrive au bon compte" '[ "$(devant)" = "$t" ] && [ "$(pids travail)" = "$t" ]'
+SECONDS=0; seule launch travail "claude://claude.ai/new?surface=chat&source=desktop_action"
+verifie "un lien arrive au bon compte" 'attend 15 "[ \"\$(devant)\" = $t ]" && [ "$(pids travail)" = "$t" ]'
+echo "      devant : $(devant), Travail : $t, ouverts : $(pids travail | tr "\n" " "), attente : $SECONDS s"
 verifie "un lien ne renvoie pas d'erreur" '"$ruche" launch travail "claude://claude.ai/new?surface=chat&source=desktop_action"'
 
 echo "--- sauvegarde pendant que Claude tourne"

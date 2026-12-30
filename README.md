@@ -3,7 +3,7 @@
 ![La fenêtre de Ruche, avec des chats de démonstration](docs/ruche-claire.png)
 
 Toutes tes instances de Claude Desktop et tous tes chats Claude Code au même endroit.
-Application native et légère, en Rust et Slint : environ 20 Mo de mémoire fenêtre ouverte, 2 Mo pour l'icône.
+Application native et légère, en Rust et Slint : sur Linux, environ 20 Mo de mémoire fenêtre ouverte et 2 Mo pour l'icône.
 
 - **Instances** : ouvrir, créer et fermer plusieurs Claude Desktop, chacun avec son compte.
 - **Chats** : chercher, lire et exporter en Markdown ou en zip.
