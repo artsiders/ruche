@@ -48,7 +48,7 @@ Pour relire une sauvegarde sans Ruche :
 | `crates/core/src/platform` | Seule partie propre à chaque système. |
 | `crates/app` | Fenêtre et commandes. |
 | `crates/tray` | Icône de la barre, programme séparé et minuscule (Linux). |
-| `distribution` | Archive à télécharger, compilée par GitHub (action « Version Linux »). |
+| `distribution` | Fichiers à télécharger, compilés par GitHub (actions « Version Linux », « Essai Windows » et « Essai Mac »). |
 
     cargo test
     RUCHE_SCRIPT="wait 1500; click 440 130; shot /tmp/a.png" cargo run --profile apercu -p ruche --features headless
