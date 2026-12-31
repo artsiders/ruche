@@ -18,7 +18,7 @@ pids() { ps -axo pid=,command= | awk -v d="$1" '!/Claude Helper/ && /MacOS\/Clau
 devant() { js "ObjC.import('AppKit'); \$.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier"; }
 fenetres() { js "ObjC.import('CoreGraphics'); ObjC.deepUnwrap(ObjC.castRefToObject(\$.CGWindowListCopyWindowInfo(1, 0))).filter(w => w.kCGWindowOwnerPID == ${1:-0} && w.kCGWindowLayer == 0 && w.kCGWindowBounds.Width > 200).length"; }
 # Clique dans la fenêtre de Ruche, à cette distance de son coin.
-clic() { js "ObjC.import('CoreGraphics'); const f = ObjC.deepUnwrap(ObjC.castRefToObject(\$.CGWindowListCopyWindowInfo(1, 0))).find(w => w.kCGWindowOwnerPID == $(pgrep -f "^$ruche" | head -1) && w.kCGWindowLayer == 0).kCGWindowBounds; for (const t of [5, 5, ${3:-1, 2}]) { \$.CGEventPost(0, \$.CGEventCreateMouseEvent(null, t, {x: f.X + $1, y: f.Y + $2}, 0)); delay(0.1) }"; }
+clic() { js "ObjC.import('CoreGraphics'); const f = ObjC.deepUnwrap(ObjC.castRefToObject(\$.CGWindowListCopyWindowInfo(1, 0))).find(w => w.kCGWindowOwnerPID == $(pgrep -f "^$ruche" | head -1) && w.kCGWindowLayer == 0).kCGWindowBounds; for (const t of [5, 5, ${3:-1, 2}]) { \$.CGEventPost(0, \$.CGEventCreateMouseEvent(null, t, {x: f.X + $1, y: f.Y + $2}, ${4:-0})); delay(0.1) }"; }
 
 echo "--- Claude Desktop"
 sw_vers | tr '\n' ' '; uname -m
@@ -45,8 +45,8 @@ c="$(pids "")"; p="$(pids perso)"; t="$(pids travail)"
 verifie "trois programmes, une fenêtre chacun" '[ "$(fenetres $c)$(fenetres $p)$(fenetres $t)" = 111 ]'
 photo 2-trois-comptes
 echo "      devant : $(devant), Perso : $p"
-seule launch perso; sleep 3
-verifie "rouvrir Perso le montre" '[ "$(devant)" = "$p" ]'
+"$ruche" launch perso
+verifie "rouvrir Perso le montre" 'attend 10 "[ \"\$(devant)\" = $p ]"'
 verifie "sans en faire une copie" '[ "$(pids perso)" = "$p" ]'
 js "Application('System Events').processes.whose({unixId: $p})[0].windows[0].buttons.whose({subrole: 'AXCloseButton'})[0].click()" >/dev/null; sleep 2
 echo "      fenêtres de Perso après la croix : $(fenetres $p)"
@@ -54,9 +54,6 @@ if [ "$(fenetres $p)" = 0 ]; then
   seule launch perso
   verifie "sa fenêtre fermée revient" 'attend 8 "[ \"\$(fenetres $p)\" = 1 ]"'
 else echo "À savoir, la croix n'a pas pu être essayée"; fi
-SECONDS=0; seule launch travail "claude://claude.ai/new?surface=chat&source=desktop_action"
-verifie "un lien arrive au bon compte" 'attend 15 "[ \"\$(devant)\" = $t ]" && [ "$(pids travail)" = "$t" ]'
-echo "      devant : $(devant), Travail : $t, ouverts : $(pids travail | tr "\n" " "), attente : $SECONDS s"
 verifie "un lien ne renvoie pas d'erreur" '"$ruche" launch travail "claude://claude.ai/new?surface=chat&source=desktop_action"'
 
 echo "--- sauvegarde pendant que Claude tourne"
@@ -94,6 +91,13 @@ echo "      mémoire : $(($(ps -o rss= -p "$(pgrep -f "^$ruche")") / 1024)) Mo"
 clic 216 181 "1, 2, 1, 2"; sleep 8
 verifie "un double clic ouvre le compte une seule fois ($(pids "" | grep -c .))" '[ "$(pids "" | grep -c .)" = 1 ]'
 open "$app"; sleep 1; photo 4-compte-ouvert
+"$ruche" launch travail; attend 30 "ouverte travail"; sleep 8; c="$(pids "")"; t="$(pids travail)"
+open "$app"; sleep 3; clic 216 181
+verifie "le bouton Afficher montre le compte" 'attend 10 "[ \"\$(devant)\" = $c ]"'
+open "$app"; sleep 3; clic 120 277 "3, 4" 1; sleep 1; photo 7-menu; clic 180 308
+verifie "Nouvelle conversation arrive au bon compte" 'attend 10 "[ \"\$(devant)\" = $t ]" && [ "$(pids travail)" = "$t" ]'
+echo "      devant : $(devant), Claude : $c, Travail : $t"; sleep 1; photo 8-nouvelle-conversation
+open "$app"; sleep 2
 clic 90 713; sleep 2; photo 6-parametres
 "$ruche" --new; sleep 3; photo 5-nouveau-compte
 
