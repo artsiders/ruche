@@ -25,3 +25,9 @@ export global Tip {
     in-out property <length> x;
     in-out property <length> y;
 }
+
+/// Chaque texte est écrit en français puis en anglais ; tout change dès que `en` change.
+export global Lang {
+    in property <bool> en;
+    public pure function t(fr: string, english: string) -> string { return en ? english : fr; }
+}

@@ -28,6 +28,9 @@ Add-AppxPackage -Path Claude.msix
 Verifie 'installe sans erreur' ((Installe) -eq 0)
 Verifie 'programme et raccourci présents' ((Test-Path $ruche) -and (Test-Path $menu))
 Ruche --version
+Verifie "suit la langue de Windows, l'anglais" ((Ruche list) -match '(?m)^claude  closed')
+Ruche settings lang=fr
+Verifie 'passe en français' ((Ruche list) -match '(?m)^claude  fermée')
 
 "--- comptes"
 Verifie 'crée Perso' ((Ruche new Perso) -eq 'perso')
@@ -87,6 +90,10 @@ $q = Start-Process $ruche -PassThru; Start-Sleep 3
 Verifie 'une seule fenêtre à la fois' ($q.HasExited -and -not $p.HasExited)
 $n = Start-Process $ruche '--new' -PassThru; Start-Sleep 3
 Photo '3-nouvelle-instance'
+Get-Process ruche -ErrorAction SilentlyContinue | Stop-Process; Start-Sleep 2; Ruche settings lang=en
+$p = Start-Process $ruche -PassThru; Start-Sleep 5; Photo '6-anglais'
+Verifie "s'ouvre en anglais" (-not $p.HasExited)
+Ruche settings lang=fr
 
 "--- mise à jour pendant que Ruche est ouverte"
 Ruche settings backup=3

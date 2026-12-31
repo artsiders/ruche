@@ -1,5 +1,6 @@
 //! Réglages de Ruche, dans un petit fichier JSON.
 
+use crate::lang::Language;
 use crate::platform;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -19,6 +20,7 @@ pub enum Theme {
 #[serde(default)]
 pub struct Settings {
     pub theme: Theme,
+    pub language: Language,
     /// Heures entre deux sauvegardes automatiques ; 0 = jamais.
     pub backup_hours: u32,
     /// Âge maximal des sauvegardes automatiques.
@@ -32,7 +34,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { theme: Theme::System, backup_hours: 0, keep_days: 60, export_dir: None, tray: false, updates: true }
+        Self { theme: Theme::System, language: Language::System, backup_hours: 0, keep_days: 60, export_dir: None, tray: false, updates: true }
     }
 }
 

@@ -1,5 +1,6 @@
 //! Lecture des conversations (`.jsonl`), ligne par ligne : certaines dépassent 100 Mo.
 
+use crate::lang::tr;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use std::borrow::Cow;
@@ -233,7 +234,7 @@ fn push_turn(turns: &mut Vec<Turn>, event: Event) {
             }
             Item::Text(t) => t,
             Item::Image => "[image jointe]".into(),
-            Item::Compacted => "[début de la conversation résumé par Claude]".into(),
+            Item::Compacted => tr("[début de la conversation résumé par Claude]", "[start of the conversation summarized by Claude]").into(),
         };
         if !turn.text.is_empty() {
             turn.text.push_str("\n\n");

@@ -1,6 +1,8 @@
-**Ruche arrive sur Mac**, en bêta. Tes comptes Claude s'ouvrent en même temps, chacun dans sa fenêtre, avec les chats, l'export et les sauvegardes. Elle marche sur les Mac avec puce Apple ou Intel.
+**Ruche parle anglais.** L'app suit la langue de ton ordinateur, et tu peux choisir entre français et anglais dans Paramètres, « Langue ». Le changement se fait tout de suite, sans rouvrir l'app.
 
-**Tu as déjà Ruche sur Linux ou Windows ?** Rien ne change pour toi, tu peux garder ta version.
+**Ruche now speaks English.** It follows your computer's language, and you can switch between English and French in Settings. [Download in English](https://ruche.altplus.dev/en/download).
+
+**Tu as déjà Ruche ?** Installe cette version par-dessus. Tes comptes, tes réglages et tes sauvegardes restent.
 
 **Le plus simple : [ruche.altplus.dev/telecharger](https://ruche.altplus.dev/telecharger)**
 

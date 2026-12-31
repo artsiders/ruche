@@ -35,6 +35,9 @@ verifie "la fenêtre s'ouvre toute seule" 'attend 15 "[ \"\$(fenetres \$(pgrep -
 verifie "l'app est bien signée" 'codesign --verify --strict "$app"'
 verifie "aucun blocage de macOS" '! xattr -r "$app" | grep -q quarantine'
 photo 1-installee
+verifie "suit la langue du Mac, l'anglais" '"$ruche" list | grep -q "^claude  closed"'
+"$ruche" settings lang=fr >/dev/null
+verifie "passe en français" '"$ruche" list | grep -q "^claude  fermée"'
 
 echo "--- comptes"
 verifie "crée Perso" '[ "$("$ruche" new Perso)" = perso ]'
@@ -99,6 +102,10 @@ verifie "Nouvelle conversation arrive au bon compte" 'attend 10 "[ \"\$(devant)\
 echo "      devant : $(devant), Claude : $c, Travail : $t"; sleep 1; photo 8-nouvelle-conversation
 open "$app"; sleep 2
 clic 90 713; sleep 2; photo 6-parametres
+printf 'quit \n' | nc -U -w 1 "${TMPDIR:-/tmp}/ruche.sock"; sleep 2; "$ruche" settings lang=en >/dev/null
+open "$app"; sleep 4; photo 9-anglais; clic 90 713; sleep 2; photo 10-parametres-anglais
+printf 'quit \n' | nc -U -w 1 "${TMPDIR:-/tmp}/ruche.sock"; sleep 2; "$ruche" settings lang=fr >/dev/null
+open "$app"; sleep 4
 "$ruche" --new; sleep 3; photo 5-nouveau-compte
 
 echo "--- mise à jour pendant que Ruche est ouverte"

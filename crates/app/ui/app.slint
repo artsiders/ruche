@@ -1,8 +1,8 @@
 import { ListView, ScrollView, Palette, AboutSlint } from "std-widgets.slint";
-import { Theme, Tip } from "theme.slint";
+import { Lang, Theme, Tip } from "theme.slint";
 import { Icon, Label, Btn, RoundBtn, Check, Tile, Field, MenuPanel, MenuRow, Segments, Toggle, SettingRow } from "widgets.slint";
 
-export { Palette }
+export { Palette, Lang }
 
 export struct InstanceRow { label: string, initials: string, tint: color, count: int, running: bool }
 /// Un titre de période (`header`) ou un chat.
@@ -14,7 +14,7 @@ export enum InstanceAction { open, new-chat, new-code, resume, backup }
 
 /// Un titre de période (`header`) ou une sauvegarde.
 export struct BackupRow { header: string, index: int, label: string, initials: string, tint: color, detail: string }
-export struct Prefs { theme: int, frequency: int, keep: int, tray: bool, updates: bool, export-dir: string }
+export struct Prefs { theme: int, language: int, frequency: int, keep: int, tray: bool, updates: bool, export-dir: string }
 
 enum Page { chats, settings, backups }
 enum MenuKind { none, main, instance, export }
@@ -232,35 +232,35 @@ export component App inherits Window {
     }
     function close-menu() { menu = MenuKind.none; keys.focus(); }
     property <[MenuRow]> main-rows: can-manage ? [
-        { id: "refresh", text: "Actualiser", icon: @image-url("icons/refresh.svg") },
-        { id: "backup-all", text: "Tout sauvegarder maintenant", icon: @image-url("icons/save.svg") },
-        { id: "backups", text: "Sauvegardes", icon: @image-url("icons/resume.svg") },
-        { id: "settings", text: "Paramètres", icon: @image-url("icons/settings.svg"), line: true },
-        { id: "about", text: "À propos de Ruche", icon: @image-url("icons/info.svg") },
+        { id: "refresh", text: Lang.t("Actualiser", "Refresh"), icon: @image-url("icons/refresh.svg") },
+        { id: "backup-all", text: Lang.t("Tout sauvegarder maintenant", "Back up everything now"), icon: @image-url("icons/save.svg") },
+        { id: "backups", text: Lang.t("Sauvegardes", "Backups"), icon: @image-url("icons/resume.svg") },
+        { id: "settings", text: Lang.t("Paramètres", "Settings"), icon: @image-url("icons/settings.svg"), line: true },
+        { id: "about", text: Lang.t("À propos de Ruche", "About Ruche"), icon: @image-url("icons/info.svg") },
     ] : [
-        { id: "refresh", text: "Actualiser", icon: @image-url("icons/refresh.svg") },
-        { id: "settings", text: "Paramètres", icon: @image-url("icons/settings.svg"), line: true },
-        { id: "about", text: "À propos de Ruche", icon: @image-url("icons/info.svg") },
+        { id: "refresh", text: Lang.t("Actualiser", "Refresh"), icon: @image-url("icons/refresh.svg") },
+        { id: "settings", text: Lang.t("Paramètres", "Settings"), icon: @image-url("icons/settings.svg"), line: true },
+        { id: "about", text: Lang.t("À propos de Ruche", "About Ruche"), icon: @image-url("icons/info.svg") },
     ];
     property <[MenuRow]> export-rows: [
-        { id: "md", text: "Markdown", hint: "Facile à lire et à partager", icon: @image-url("icons/text.svg") },
-        { id: "zip", text: "Zip", hint: "Complet, avec les fichiers bruts", icon: @image-url("icons/zip.svg") },
+        { id: "md", text: "Markdown", hint: Lang.t("Facile à lire et à partager", "Easy to read and share"), icon: @image-url("icons/text.svg") },
+        { id: "zip", text: "Zip", hint: Lang.t("Complet, avec les fichiers bruts", "Complete, with the raw files"), icon: @image-url("icons/zip.svg") },
     ];
     property <[MenuRow]> instance-rows: !can-manage ? [
-        { id: "chat", text: "Nouvelle conversation", icon: @image-url("icons/chat.svg") },
-        { id: "code", text: "Nouvelle session Code", icon: @image-url("icons/code.svg") },
-        { id: "resume", text: "Reprendre la dernière session", icon: @image-url("icons/resume.svg") },
+        { id: "chat", text: Lang.t("Nouvelle conversation", "New chat"), icon: @image-url("icons/chat.svg") },
+        { id: "code", text: Lang.t("Nouvelle session Code", "New Code session"), icon: @image-url("icons/code.svg") },
+        { id: "resume", text: Lang.t("Reprendre la dernière session", "Resume last session"), icon: @image-url("icons/resume.svg") },
     ] : !instances[menu-instance].running ? [
-        { id: "chat", text: "Nouvelle conversation", icon: @image-url("icons/chat.svg") },
-        { id: "code", text: "Nouvelle session Code", icon: @image-url("icons/code.svg") },
-        { id: "resume", text: "Reprendre la dernière session", icon: @image-url("icons/resume.svg") },
-        { id: "backup", text: "Sauvegarder", icon: @image-url("icons/save.svg"), line: true },
+        { id: "chat", text: Lang.t("Nouvelle conversation", "New chat"), icon: @image-url("icons/chat.svg") },
+        { id: "code", text: Lang.t("Nouvelle session Code", "New Code session"), icon: @image-url("icons/code.svg") },
+        { id: "resume", text: Lang.t("Reprendre la dernière session", "Resume last session"), icon: @image-url("icons/resume.svg") },
+        { id: "backup", text: Lang.t("Sauvegarder", "Back up"), icon: @image-url("icons/save.svg"), line: true },
     ] : [
-        { id: "chat", text: "Nouvelle conversation", icon: @image-url("icons/chat.svg") },
-        { id: "code", text: "Nouvelle session Code", icon: @image-url("icons/code.svg") },
-        { id: "resume", text: "Reprendre la dernière session", icon: @image-url("icons/resume.svg") },
-        { id: "backup", text: "Sauvegarder", icon: @image-url("icons/save.svg"), line: true },
-        { id: "close", text: "Fermer l'instance", icon: @image-url("icons/power.svg"), danger: true },
+        { id: "chat", text: Lang.t("Nouvelle conversation", "New chat"), icon: @image-url("icons/chat.svg") },
+        { id: "code", text: Lang.t("Nouvelle session Code", "New Code session"), icon: @image-url("icons/code.svg") },
+        { id: "resume", text: Lang.t("Reprendre la dernière session", "Resume last session"), icon: @image-url("icons/resume.svg") },
+        { id: "backup", text: Lang.t("Sauvegarder", "Back up"), icon: @image-url("icons/save.svg"), line: true },
+        { id: "close", text: Lang.t("Fermer l'instance", "Close instance"), icon: @image-url("icons/power.svg"), danger: true },
     ];
     function run-menu(id: string) {
         close-menu();
@@ -332,7 +332,7 @@ export component App inherits Window {
                         }
                     }
                     NavRow {
-                        label: "Tous les chats";
+                        label: Lang.t("Tous les chats", "All chats");
                         count: root.total;
                         active: root.page == Page.chats && root.filter == -1;
                         clicked => { root.page = Page.chats; root.pick-filter(-1); }
@@ -343,7 +343,7 @@ export component App inherits Window {
                         label: it.label;
                         count: it.count;
                         active: root.page == Page.chats && root.filter == i;
-                        action: it.running ? "Afficher" : "Ouvrir";
+                        action: it.running ? Lang.t("Afficher", "Show") : Lang.t("Ouvrir", "Open");
                         clicked => { root.page = Page.chats; root.pick-filter(i); }
                         act => { root.instance-action(i, InstanceAction.open); }
                         menu-asked(x, y) => {
@@ -356,17 +356,17 @@ export component App inherits Window {
                         padding-top: 6px;
                         padding-left: 4px;
                         alignment: start;
-                        Btn { quiet: true; icon: @image-url("icons/plus.svg"); text: "Nouvelle instance"; clicked => { root.creating = true; } }
+                        Btn { quiet: true; icon: @image-url("icons/plus.svg"); text: Lang.t("Nouvelle instance", "New instance"); clicked => { root.creating = true; } }
                     }
                     Rectangle { vertical-stretch: 1; }
                     if root.new-version != "": NavRow {
-                        label: "Version " + root.new-version + " disponible";
+                        label: "Version " + root.new-version + Lang.t(" disponible", " available");
                         count: -1;
                         clicked => { root.get-update(); }
                         Rectangle { width: 32px; height: 32px; border-radius: 10px; background: Theme.honey.with-alpha(0.16); Icon { source: @image-url("icons/down.svg"); tint: Theme.link; } }
                     }
                     NavRow {
-                        label: "Paramètres";
+                        label: Lang.t("Paramètres", "Settings");
                         count: -1;
                         active: root.page == Page.settings;
                         clicked => { root.page = Page.settings; }
@@ -389,9 +389,9 @@ export component App inherits Window {
                             VerticalLayout {
                                 alignment: center;
                                 horizontal-stretch: 1;
-                                Label { text: root.filter >= 0 ? root.current.label : "Tous les chats"; font-size: 17px; font-weight: 650; }
+                                Label { text: root.filter >= 0 ? root.current.label : Lang.t("Tous les chats", "All chats"); font-size: 17px; font-weight: 650; }
                                 if root.filter >= 0: Label {
-                                    text: root.current.running ? "Ouverte" : "Fermée";
+                                    text: root.current.running ? Lang.t("Ouverte", "Open") : Lang.t("Fermée", "Closed");
                                     font-size: 12px;
                                     color: root.current.running ? Theme.live : Theme.muted;
                                 }
@@ -400,7 +400,7 @@ export component App inherits Window {
                                 alignment: center;
                                 Btn {
                                     primary: true;
-                                    text: root.current.running ? "Afficher" : "Ouvrir";
+                                    text: root.current.running ? Lang.t("Afficher", "Show") : Lang.t("Ouvrir", "Open");
                                     clicked => { root.instance-action(root.filter, InstanceAction.open); }
                                 }
                             }
@@ -408,7 +408,7 @@ export component App inherits Window {
                                 alignment: center;
                                 RoundBtn {
                                     icon: @image-url("icons/more.svg");
-                                    label: "Autres actions";
+                                    label: Lang.t("Autres actions", "More actions");
                                     pressed-look: root.menu == MenuKind.instance;
                                     clicked => {
                                         root.menu-instance = root.filter;
@@ -424,7 +424,7 @@ export component App inherits Window {
                         padding-bottom: 6px;
                         search := Field {
                             icon: @image-url("icons/search.svg");
-                            placeholder: "Rechercher un chat";
+                            placeholder: Lang.t("Rechercher un chat", "Search chats");
                             clearable: true;
                             edited => { root.search-changed(); }
                         }
@@ -433,7 +433,7 @@ export component App inherits Window {
                         vertical-stretch: 1;
                         clip: true;
                         if root.shown-count == 0: Label {
-                            text: root.loading ? "Lecture des chats…" : search.text != "" ? "Aucun résultat" : "Aucun chat pour l'instant";
+                            text: root.loading ? Lang.t("Lecture des chats…", "Loading chats…") : search.text != "" ? Lang.t("Aucun résultat", "No results") : Lang.t("Aucun chat pour l'instant", "No chats yet");
                             color: Theme.muted;
                         }
                         ListView {
@@ -470,15 +470,15 @@ export component App inherits Window {
                             padding-right: 14px;
                             spacing: 4px;
                             Label { text: root.checked-count + (root.checked-count > 1 ? " chats" : " chat"); font-weight: 600; horizontal-stretch: 1; }
-                            if root.checked-count < root.shown-count: Btn { quiet: true; size: 38px; text: "Tout"; clicked => { root.check-all(); } }
+                            if root.checked-count < root.shown-count: Btn { quiet: true; size: 38px; text: Lang.t("Tout", "All"); clicked => { root.check-all(); } }
                             Btn {
                                 primary: true;
                                 size: 38px;
                                 enabled: !root.busy;
-                                text: root.busy ? "Export…" : "Exporter";
+                                text: root.busy ? Lang.t("Export…", "Exporting…") : Lang.t("Exporter", "Export");
                                 clicked => { root.open-menu(MenuKind.export, self.absolute-position.x + self.width, self.absolute-position.y, self.absolute-position.y + self.height); }
                             }
-                            VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/close.svg"); icon-size: 16px; label: "Vider la sélection"; clicked => { root.clear-checked(); } } }
+                            VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/close.svg"); icon-size: 16px; label: Lang.t("Vider la sélection", "Clear selection"); clicked => { root.clear-checked(); } } }
                         }
                     }
                 }
@@ -496,7 +496,7 @@ export component App inherits Window {
                             padding-left: 10px;
                             padding-right: root.controls-width + 8px;
                             spacing: 8px;
-                            VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/back.svg"); label: "Retour à la liste"; clicked => { root.leave-chat(); } } }
+                            VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/back.svg"); label: Lang.t("Retour à la liste", "Back to the list"); clicked => { root.leave-chat(); } } }
                             VerticalLayout {
                                 alignment: center;
                                 horizontal-stretch: 1;
@@ -508,7 +508,7 @@ export component App inherits Window {
                                 Btn {
                                     icon: @image-url("icons/down.svg");
                                     enabled: !root.busy && root.checked-count == 0;
-                                    text: root.busy ? "Export…" : "Exporter";
+                                    text: root.busy ? Lang.t("Export…", "Exporting…") : Lang.t("Exporter", "Export");
                                     clicked => { root.open-menu(MenuKind.export, self.absolute-position.x + self.width, self.absolute-position.y, self.absolute-position.y + self.height); }
                                 }
                             }
@@ -518,7 +518,7 @@ export component App inherits Window {
                         vertical-stretch: 1;
                         clip: true;
                         if root.turns.length == 0: Label {
-                            text: root.preview-loading ? "Ouverture…" : "Aucun message lisible";
+                            text: root.preview-loading ? Lang.t("Ouverture…", "Opening…") : Lang.t("Aucun message lisible", "No readable messages");
                             color: Theme.muted;
                         }
                         talk := ListView {
@@ -533,7 +533,7 @@ export component App inherits Window {
                                     spacing: 5px;
                                     if i == 0 && root.truncated: Label {
                                         height: 30px;
-                                        text: "Seule la fin est affichée. L'export contient tout.";
+                                        text: Lang.t("Seule la fin est affichée. L'export contient tout.", "Only the end is shown. The export has everything.");
                                         font-size: 12px;
                                         color: Theme.muted;
                                     }
@@ -580,11 +580,11 @@ export component App inherits Window {
                         padding-left: 12px;
                         padding-right: root.controls-width + 12px;
                         spacing: 8px;
-                        VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/back.svg"); label: "Retour aux chats"; clicked => { root.page = Page.chats; } } }
-                        Label { text: root.page == Page.settings ? "Paramètres" : "Sauvegardes"; font-size: 17px; font-weight: 650; horizontal-stretch: 1; }
+                        VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/back.svg"); label: Lang.t("Retour aux chats", "Back to chats"); clicked => { root.page = Page.chats; } } }
+                        Label { text: root.page == Page.settings ? Lang.t("Paramètres", "Settings") : Lang.t("Sauvegardes", "Backups"); font-size: 17px; font-weight: 650; horizontal-stretch: 1; }
                         if root.page == Page.backups: VerticalLayout {
                             alignment: center;
-                            Btn { text: "Tout sauvegarder"; icon: @image-url("icons/save.svg"); enabled: !root.busy; clicked => { root.backup-all(); } }
+                            Btn { text: Lang.t("Tout sauvegarder", "Back up everything"); icon: @image-url("icons/save.svg"); enabled: !root.busy; clicked => { root.backup-all(); } }
                         }
                     }
                 }
@@ -596,68 +596,73 @@ export component App inherits Window {
                         padding-top: 8px;
                         padding-bottom: 32px;
                         SettingRow {
-                            title: "Thème";
-                            hint: "Système suit le réglage de ton ordinateur";
-                            Segments { options: ["Système", "Clair", "Sombre"]; current: root.prefs.theme; picked(i) => { root.prefs.theme = i; root.prefs-changed(); } }
+                            title: Lang.t("Thème", "Theme");
+                            hint: Lang.t("Système suit le réglage de ton ordinateur", "System follows your computer's setting");
+                            Segments { options: [Lang.t("Système", "System"), Lang.t("Clair", "Light"), Lang.t("Sombre", "Dark")]; current: root.prefs.theme; picked(i) => { root.prefs.theme = i; root.prefs-changed(); } }
                         }
                         Rectangle { height: 1px; background: Theme.line; }
                         SettingRow {
-                            title: "Dossier d'export";
+                            title: Lang.t("Langue", "Language");
+                            Segments { options: [Lang.t("Système", "System"), "Français", "English"]; current: root.prefs.language; picked(i) => { root.prefs.language = i; root.prefs-changed(); } }
+                        }
+                        Rectangle { height: 1px; background: Theme.line; }
+                        SettingRow {
+                            title: Lang.t("Dossier d'export", "Export folder");
                             hint: root.prefs.export-dir;
-                            Btn { text: "Changer"; clicked => { root.choose-export-dir(); } }
+                            Btn { text: Lang.t("Changer", "Change"); clicked => { root.choose-export-dir(); } }
                         }
                         if root.can-manage: VerticalLayout {
                             if root.has-tray: VerticalLayout {
                                 Rectangle { height: 1px; background: Theme.line; }
                                 SettingRow {
-                                    title: "Icône dans la barre du haut";
-                                    hint: "Pour ouvrir une instance en un clic";
-                                    Toggle { label: "Icône dans la barre du haut"; on: root.prefs.tray; toggled => { root.prefs.tray = !root.prefs.tray; root.prefs-changed(); } }
+                                    title: Lang.t("Icône dans la barre du haut", "Top bar icon");
+                                    hint: Lang.t("Pour ouvrir une instance en un clic", "Open an instance in one click");
+                                    Toggle { label: Lang.t("Icône dans la barre du haut", "Top bar icon"); on: root.prefs.tray; toggled => { root.prefs.tray = !root.prefs.tray; root.prefs-changed(); } }
                                 }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
                             SettingRow {
-                                title: "Sauvegarde automatique";
-                                hint: "Seul ce qui a changé est copié";
-                                Segments { options: ["Jamais", "3 h", "12 h", "24 h"]; current: root.prefs.frequency; picked(i) => { root.prefs.frequency = i; root.prefs-changed(); } }
+                                title: Lang.t("Sauvegarde automatique", "Automatic backup");
+                                hint: Lang.t("Seul ce qui a changé est copié", "Only what changed is copied");
+                                Segments { options: [Lang.t("Jamais", "Never"), "3 h", "12 h", "24 h"]; current: root.prefs.frequency; picked(i) => { root.prefs.frequency = i; root.prefs-changed(); } }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
                             SettingRow {
-                                title: "Garder les sauvegardes";
-                                hint: "Celles que tu lances toi-même sont toujours gardées";
-                                Segments { options: ["2 semaines", "2 mois", "1 an"]; current: root.prefs.keep; picked(i) => { root.prefs.keep = i; root.prefs-changed(); } }
+                                title: Lang.t("Garder les sauvegardes", "Keep backups");
+                                hint: Lang.t("Celles que tu lances toi-même sont toujours gardées", "Manual backups are always kept");
+                                Segments { options: [Lang.t("2 semaines", "2 weeks"), Lang.t("2 mois", "2 months"), Lang.t("1 an", "1 year")]; current: root.prefs.keep; picked(i) => { root.prefs.keep = i; root.prefs-changed(); } }
                             }
                             Rectangle { height: 1px; background: Theme.line; }
                             SettingRow {
-                                title: "Sauvegardes";
-                                hint: "Les voir ou en restaurer une";
+                                title: Lang.t("Sauvegardes", "Backups");
+                                hint: Lang.t("Les voir ou en restaurer une", "View them or restore one");
                                 HorizontalLayout {
                                     spacing: 8px;
-                                    Btn { text: "Dossier"; clicked => { root.open-backups-folder(); } }
-                                    Btn { text: "Voir"; clicked => { root.show-backups(); } }
+                                    Btn { text: Lang.t("Dossier", "Folder"); clicked => { root.open-backups-folder(); } }
+                                    Btn { text: Lang.t("Voir", "View"); clicked => { root.show-backups(); } }
                                 }
                             }
                         }
                         if !root.from-store: VerticalLayout {
                             Rectangle { height: 1px; background: Theme.line; }
                             SettingRow {
-                                title: "Prévenir des nouvelles versions";
-                                hint: "Vérifie sur ruche.altplus.dev, sans rien envoyer de tes chats";
-                                Toggle { label: "Prévenir des nouvelles versions"; on: root.prefs.updates; toggled => { root.prefs.updates = !root.prefs.updates; root.prefs-changed(); } }
+                                title: Lang.t("Prévenir des nouvelles versions", "Tell me about new versions");
+                                hint: Lang.t("Vérifie sur ruche.altplus.dev, sans rien envoyer de tes chats", "Checks ruche.altplus.dev, never sends anything from your chats");
+                                Toggle { label: Lang.t("Prévenir des nouvelles versions", "Tell me about new versions"); on: root.prefs.updates; toggled => { root.prefs.updates = !root.prefs.updates; root.prefs-changed(); } }
                             }
                         }
                         Rectangle { height: 1px; background: Theme.line; }
                         SettingRow {
                             title: "Ruche " + root.version;
-                            hint: "Gratuite et open source";
-                            Btn { text: "À propos"; clicked => { root.about = true; } }
+                            hint: Lang.t("Gratuite et open source", "Free and open source");
+                            Btn { text: Lang.t("À propos", "About"); clicked => { root.about = true; } }
                         }
                     }
                 }
                 if root.page == Page.backups: Rectangle {
                     vertical-stretch: 1;
                     clip: true;
-                    if root.backups.length == 0: Label { text: "Aucune sauvegarde pour l'instant"; color: Theme.muted; }
+                    if root.backups.length == 0: Label { text: Lang.t("Aucune sauvegarde pour l'instant", "No backups yet"); color: Theme.muted; }
                     ListView {
                         for b in root.backups: Rectangle {
                             height: b.header != "" ? 38px : 58px;
@@ -674,7 +679,7 @@ export component App inherits Window {
                                     Label { text: b.label; font-weight: 500; }
                                     Label { text: b.detail; font-size: 12px; color: Theme.muted; }
                                 }
-                                VerticalLayout { alignment: center; Btn { text: "Restaurer"; enabled: !root.busy; clicked => { root.ask-restore(b.index); } } }
+                                VerticalLayout { alignment: center; Btn { text: Lang.t("Restaurer", "Restore"); enabled: !root.busy; clicked => { root.ask-restore(b.index); } } }
                             }
                         }
                     }
@@ -688,9 +693,9 @@ export component App inherits Window {
             width: 100px;
             height: 32px;
             spacing: 2px;
-            RoundBtn { icon: @image-url("icons/min.svg"); label: "Réduire"; clicked => { root.minimized = true; } }
-            RoundBtn { icon: @image-url("icons/max.svg"); icon-size: 16px; label: "Agrandir"; clicked => { root.maximized = !root.maximized; } }
-            RoundBtn { icon: @image-url("icons/close.svg"); label: "Fermer"; clicked => { root.close(); } }
+            RoundBtn { icon: @image-url("icons/min.svg"); label: Lang.t("Réduire", "Minimize"); clicked => { root.minimized = true; } }
+            RoundBtn { icon: @image-url("icons/max.svg"); icon-size: 16px; label: Lang.t("Agrandir", "Maximize"); clicked => { root.maximized = !root.maximized; } }
+            RoundBtn { icon: @image-url("icons/close.svg"); label: Lang.t("Fermer", "Close"); clicked => { root.close(); } }
         }
 
         // ---------------------------------------------------- par-dessus
@@ -709,30 +714,30 @@ export component App inherits Window {
         }
         if root.closing >= 0: Dialog {
             border-radius: root.corner;
-            title: "Fermer « " + root.instances[root.closing].label + " » ?";
+            title: Lang.t("Fermer « ", "Close “") + root.instances[root.closing].label + Lang.t(" » ?", "”?");
             dismissed => { root.closing = -1; }
             Text {
-                text: "Le travail en cours dans cette instance s'arrêtera. Les sessions restent dans l'historique.";
+                text: Lang.t("Le travail en cours dans cette instance s'arrêtera. Les sessions restent dans l'historique.", "Any work running in this instance will stop. Its sessions stay in the history.");
                 color: Theme.muted;
                 wrap: word-wrap;
             }
             HorizontalLayout {
                 alignment: end;
                 spacing: 8px;
-                Btn { text: "Annuler"; size: 38px; clicked => { root.closing = -1; } }
-                Btn { text: "Fermer l'instance"; danger: true; size: 38px; clicked => { root.close-instance(root.closing); root.closing = -1; } }
+                Btn { text: Lang.t("Annuler", "Cancel"); size: 38px; clicked => { root.closing = -1; } }
+                Btn { text: Lang.t("Fermer l'instance", "Close instance"); danger: true; size: 38px; clicked => { root.close-instance(root.closing); root.closing = -1; } }
             }
         }
         if root.restoring >= 0: Dialog {
             border-radius: root.corner;
-            title: root.restoring-blocked ? "Ferme d'abord l'instance" : "Restaurer cette sauvegarde ?";
+            title: root.restoring-blocked ? Lang.t("Ferme d'abord l'instance", "Close the instance first") : Lang.t("Restaurer cette sauvegarde ?", "Restore this backup?");
             dismissed => { root.restoring = -1; }
             Text { text: root.restoring-text; color: Theme.muted; wrap: word-wrap; }
             HorizontalLayout {
                 alignment: end;
                 spacing: 8px;
-                Btn { text: root.restoring-blocked ? "Compris" : "Annuler"; size: 38px; clicked => { root.restoring = -1; } }
-                if !root.restoring-blocked: Btn { text: "Restaurer"; primary: true; size: 38px; clicked => { root.restore(root.restoring); root.restoring = -1; } }
+                Btn { text: root.restoring-blocked ? Lang.t("Compris", "Got it") : Lang.t("Annuler", "Cancel"); size: 38px; clicked => { root.restoring = -1; } }
+                if !root.restoring-blocked: Btn { text: Lang.t("Restaurer", "Restore"); primary: true; size: 38px; clicked => { root.restore(root.restoring); root.restoring = -1; } }
             }
         }
         if root.about: Dialog {
@@ -750,18 +755,18 @@ export component App inherits Window {
                 }
             }
             Text {
-                text: "Toutes tes instances et tes chats Claude au même endroit. Tes données restent sur cet ordinateur.";
+                text: Lang.t("Toutes tes instances et tes chats Claude au même endroit. Tes données restent sur cet ordinateur.", "All your Claude instances and chats in one place. Your data stays on this computer.");
                 color: Theme.text;
                 wrap: word-wrap;
             }
             HorizontalLayout {
                 spacing: 10px;
-                Label { text: "Créé par Salim"; horizontal-stretch: 1; }
+                Label { text: Lang.t("Créé par Salim", "Made by Salim"); horizontal-stretch: 1; }
                 Btn { icon: @image-url("icons/open.svg"); text: "salim.altplus.dev"; size: 38px; clicked => { root.open-link("https://salim.altplus.dev/"); } }
             }
             Rectangle { height: 1px; background: Theme.line; }
             Text {
-                text: "Projet indépendant, sans lien avec Anthropic. Claude est une marque d'Anthropic.";
+                text: Lang.t("Projet indépendant, sans lien avec Anthropic. Claude est une marque d'Anthropic.", "Independent project, not affiliated with Anthropic. Claude is a trademark of Anthropic.");
                 font-size: 12px;
                 color: Theme.muted;
                 wrap: word-wrap;
@@ -770,21 +775,21 @@ export component App inherits Window {
                 alignment: space-between;
                 // Demandé par la licence gratuite de Slint.
                 AboutSlint { width: 130px; height: 96px; }
-                VerticalLayout { alignment: end; Btn { text: "Fermer"; size: 38px; clicked => { root.about = false; } } }
+                VerticalLayout { alignment: end; Btn { text: Lang.t("Fermer", "Close"); size: 38px; clicked => { root.about = false; } } }
             }
         }
         if root.creating: maker := Dialog {
             border-radius: root.corner;
             property <int> shade: root.instances.length.mod(root.palette.length);
-            title: "Nouvelle instance";
+            title: Lang.t("Nouvelle instance", "New instance");
             dismissed => { root.creating = false; }
             init => { name.focus-input(); }
-            Text { text: "Elle aura ses propres données et son propre compte Claude."; color: Theme.muted; wrap: word-wrap; }
+            Text { text: Lang.t("Elle aura ses propres données et son propre compte Claude.", "It gets its own data and its own Claude account."); color: Theme.muted; wrap: word-wrap; }
             HorizontalLayout {
                 spacing: 12px;
                 Tile { size: 38px; around: Theme.menu; background: root.palette[maker.shade]; text: name.text == "" ? "?" : root.initials-of(name.text); }
                 name := Field {
-                    placeholder: "Nom, par exemple Client X";
+                    placeholder: Lang.t("Nom, par exemple Client X", "Name, for example Client X");
                     accepted => { if (name.text != "") { root.create-instance(name.text, root.palette[maker.shade]); } }
                 }
             }
@@ -803,8 +808,8 @@ export component App inherits Window {
             HorizontalLayout {
                 alignment: end;
                 spacing: 8px;
-                Btn { text: "Annuler"; size: 38px; clicked => { root.creating = false; } }
-                Btn { text: "Créer et ouvrir"; primary: true; size: 38px; enabled: name.text != "" && !root.busy; clicked => { root.create-instance(name.text, root.palette[maker.shade]); } }
+                Btn { text: Lang.t("Annuler", "Cancel"); size: 38px; clicked => { root.creating = false; } }
+                Btn { text: Lang.t("Créer et ouvrir", "Create and open"); primary: true; size: 38px; enabled: name.text != "" && !root.busy; clicked => { root.create-instance(name.text, root.palette[maker.shade]); } }
             }
         }
         if root.toast != "": Rectangle {
@@ -819,8 +824,8 @@ export component App inherits Window {
                 padding-left: 20px;
                 spacing: 10px;
                 Label { text: root.toast; color: #f6f3ed; }
-                if root.toast-has-path: Btn { primary: true; text: "Voir"; clicked => { root.reveal(); } }
-                VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/close.svg"); icon-size: 14px; label: "Masquer"; clicked => { root.dismiss-toast(); } } }
+                if root.toast-has-path: Btn { primary: true; text: Lang.t("Voir", "View"); clicked => { root.reveal(); } }
+                VerticalLayout { alignment: center; RoundBtn { icon: @image-url("icons/close.svg"); icon-size: 14px; label: Lang.t("Masquer", "Hide"); clicked => { root.dismiss-toast(); } } }
             }
         }
         if Tip.text != "" && root.menu == MenuKind.none: Rectangle {

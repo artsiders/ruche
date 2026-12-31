@@ -9,8 +9,9 @@ mod single;
 
 use chrono::{DateTime, Datelike, Local, TimeZone};
 use ruche_core::backup::{self, Kind, Snapshot};
+use ruche_core::lang::{self, Language, tr};
 use ruche_core::settings::Theme as Look;
-use ruche_core::{Chat, Format, Instance, Library, Role, Settings, Turn, export, platform, transcript, update};
+use ruche_core::{Chat, Format, Instance, Library, Role, Settings, Turn, export, platform, say, transcript, update};
 use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -82,6 +83,8 @@ impl State {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let settings = Settings::load();
+    lang::set(settings.language);
     if args.first().is_some_and(|a| !a.starts_with("--new")) {
         // SAFETY: rattache seulement les messages au terminal d'où part la commande, s'il existe.
         #[cfg(windows)]
@@ -102,7 +105,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let screen = headless::install();
     #[cfg(all(target_os = "linux", not(feature = "headless")))]
     if let Err(e) = platform::first_run() {
-        eprintln!("Préparation de Ruche : {e}");
+        eprintln!("Ruche: {e}");
     }
 
     let app = App::new()?;
@@ -119,7 +122,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     app.set_has_tray(platform::has_tray());
     app.set_creating(new_instance && platform::can_manage());
     let state = STATE.with(Rc::clone);
-    state.borrow_mut().settings = Settings::load();
+    state.borrow_mut().settings = settings;
     show_settings(&app, &state.borrow().settings);
     app.set_from_store(platform::from_store());
     connect(&app, &state);
@@ -267,8 +270,8 @@ fn connect(app: &App, state: &Shared) {
     on!(on_close_instance, |app, st, i| {
         let inst = st.borrow().lib.instances.get(i as usize).cloned();
         if let Some(inst) = inst {
-            let done = format!("« {} » est fermée", inst.label);
-            in_background(&app, "Fermeture…", move || platform::close(&inst).map(|()| done));
+            let done = say!("« {} » est fermée", "“{}” is closed", inst.label);
+            in_background(&app, tr("Fermeture…", "Closing…"), move || platform::close(&inst).map(|()| done));
         }
     });
     on!(on_create_instance, |app, _st, name, color| {
@@ -276,9 +279,9 @@ fn connect(app: &App, state: &Shared) {
         if !name.is_empty() {
             app.set_creating(false);
             let color = (color.red(), color.green(), color.blue());
-            in_background(&app, "Création…", move || {
+            in_background(&app, tr("Création…", "Creating…"), move || {
                 platform::launch(&platform::create(&name, &initials(&name), color)?, None)?;
-                Ok(format!("« {name} » s'ouvre. Connecte-toi avec le compte voulu."))
+                Ok(say!("« {name} » s'ouvre. Connecte-toi avec le compte voulu.", "“{name}” is opening. Sign in with the account you want."))
             });
         }
     });
@@ -294,23 +297,24 @@ fn connect(app: &App, state: &Shared) {
     on!(on_open_backups_folder, |app, _st| {
         let dir = platform::backups_dir();
         if !dir.is_dir() || platform::open_path(&dir).is_err() {
-            toast(&app, "Aucune sauvegarde pour l'instant", None);
+            toast(&app, tr("Aucune sauvegarde pour l'instant", "No backups yet"), None);
         }
     });
     on!(on_ask_restore, |app, st, i| {
         let s = st.borrow();
         let Some((snap, inst)) = restorable(&s, i) else {
-            return toast(&app, "Cette instance n'existe plus dans Ruche", None);
+            return toast(&app, tr("Cette instance n'existe plus dans Ruche", "This instance is no longer in Ruche"), None);
         };
         let running = inst.is_running();
         app.set_restoring_blocked(running);
         app.set_restoring_text(if running {
-            format!("« {} » est ouverte. Ferme-la, puis relance la restauration.", inst.label).into()
+            say!("« {} » est ouverte. Ferme-la, puis relance la restauration.", "“{}” is open. Close it, then restore again.", inst.label).into()
         } else {
-            format!(
+            say!(
                 "Les fichiers manquants de « {} » reviendront comme le {}. Rien de ce qui existe n'est remplacé.",
+                "Missing files in “{}” will come back as they were on {}. Nothing that exists is replaced.",
                 inst.label,
-                snap.date.format("%d/%m/%Y à %H:%M")
+                snap.date.format(tr("%d/%m/%Y à %H:%M", "%b %-d, %Y at %H:%M"))
             )
             .into()
         });
@@ -319,11 +323,11 @@ fn connect(app: &App, state: &Shared) {
     on!(on_restore, |app, st, i| {
         let found = restorable(&st.borrow(), i).map(|(s, i)| (s.clone(), i.clone()));
         if let Some((snap, inst)) = found {
-            in_background(&app, "Restauration…", move || {
+            in_background(&app, tr("Restauration…", "Restoring…"), move || {
                 Ok(match backup::restore(&inst, &snap)? {
-                    0 => "Rien ne manquait, tout est déjà là".into(),
-                    1 => "1 fichier remis".into(),
-                    n => format!("{n} fichiers remis"),
+                    0 => tr("Rien ne manquait, tout est déjà là", "Nothing was missing, everything is already there").into(),
+                    1 => tr("1 fichier remis", "1 file restored").into(),
+                    n => say!("{n} fichiers remis", "{n} files restored"),
                 })
             });
         }
@@ -333,6 +337,7 @@ fn connect(app: &App, state: &Shared) {
         let old = st.borrow().settings.clone();
         let new = Settings {
             theme: [Look::System, Look::Light, Look::Dark][p.theme as usize],
+            language: [Language::System, Language::French, Language::English][p.language as usize],
             backup_hours: if frequency(old.backup_hours) == p.frequency { old.backup_hours } else { HOURS[p.frequency as usize] },
             keep_days: if keep(old.keep_days) == p.keep { old.keep_days } else { KEEP[p.keep as usize] },
             tray: p.tray,
@@ -385,8 +390,8 @@ fn instance_action(app: &App, inst: Instance, action: InstanceAction) {
         InstanceAction::Backup => return start_backup(app, vec![inst]),
     };
     match platform::launch(&inst, link) {
-        Ok(()) => toast(app, &format!("Ouverture de « {} »…", inst.label), None),
-        Err(e) => toast(app, &format!("Impossible d'ouvrir « {} » : {e}", inst.label), None),
+        Ok(()) => toast(app, &say!("Ouverture de « {} »…", "Opening “{}”…", inst.label), None),
+        Err(e) => toast(app, &say!("Impossible d'ouvrir « {} » : {e}", "Could not open “{}”: {e}", inst.label), None),
     }
     // L'instance met un instant à démarrer : la pastille suit sans attendre le prochain contrôle.
     for delay in [1500, 3000] {
@@ -400,7 +405,7 @@ fn instance_action(app: &App, inst: Instance, action: InstanceAction) {
 }
 
 fn start_backup(app: &App, instances: Vec<Instance>) {
-    in_background(app, "Sauvegarde en cours…", move || {
+    in_background(app, tr("Sauvegarde en cours…", "Backing up…"), move || {
         backup::backup(&instances, Kind::Manual).map(|r| cli::describe(&r))
     });
 }
@@ -435,9 +440,9 @@ fn show_backups(app: &App, s: &State) {
         }
         let inst = s.lib.instances.iter().find(|x| x.id == snap.instance);
         let kind = match snap.kind {
-            Kind::Auto => "Automatique",
-            Kind::Manual => "Lancée par toi",
-            Kind::Before => "Avant une restauration",
+            Kind::Auto => tr("Automatique", "Automatic"),
+            Kind::Manual => tr("Lancée par toi", "Started by you"),
+            Kind::Before => tr("Avant une restauration", "Before a restore"),
         };
         rows.push(BackupRow {
             header: "".into(),
@@ -467,8 +472,11 @@ fn show_settings(app: &App, s: &Settings) {
         Look::Light => ColorScheme::Light,
         Look::Dark => ColorScheme::Dark,
     });
+    lang::set(s.language);
+    app.global::<Lang>().set_en(lang::english());
     app.set_prefs(Prefs {
         theme: s.theme as i32,
+        language: s.language as i32,
         frequency: frequency(s.backup_hours),
         keep: keep(s.keep_days),
         tray: s.tray,
@@ -499,6 +507,9 @@ fn look_for_update(app: &App, s: &Settings) {
 fn apply(app: &App, state: &Shared, new: Settings) {
     let old = std::mem::replace(&mut state.borrow_mut().settings, new.clone());
     show_settings(app, &new);
+    if new.language != old.language {
+        translate(app, &state.borrow());
+    }
     if new.updates != old.updates {
         look_for_update(app, &new);
     }
@@ -511,6 +522,11 @@ fn apply(app: &App, state: &Shared, new: Settings) {
             if new.backup_hours != old.backup_hours {
                 platform::schedule_backups(new.backup_hours)?;
             }
+            // Les raccourcis du menu des applications changent aussi de langue.
+            #[cfg(target_os = "linux")]
+            if new.language != old.language {
+                platform::install()?;
+            }
             Ok(())
         });
         if let Err(e) = result {
@@ -518,10 +534,18 @@ fn apply(app: &App, state: &Shared, new: Settings) {
             let _ = weak.upgrade_in_event_loop(move |app| {
                 show_settings(&app, &old);
                 STATE.with(|s| s.borrow_mut().settings = old);
-                toast(&app, &format!("Réglage impossible : {e}"), None);
+                STATE.with(|s| translate(&app, &s.borrow()));
+                toast(&app, &say!("Réglage impossible : {e}", "Could not change this setting: {e}"), None);
             });
         }
     });
+}
+
+/// Réécrit les textes préparés ici ; ceux de l'interface changent d'eux-mêmes.
+fn translate(app: &App, s: &State) {
+    show_chats(app, s);
+    show_backups(app, s);
+    open_chat(app, s);
 }
 
 /// Lance une tâche longue sans bloquer l'interface, puis affiche son résultat.
@@ -630,7 +654,7 @@ fn show_chats(app: &App, s: &State) {
         }
         let instance = &s.lib.instances[c.instance];
         let project = c.folder.as_deref().and_then(project_name);
-        let detail = [s.filter.is_none().then(|| instance.label.clone()), project, c.archived.then(|| "archivé".into())];
+        let detail = [s.filter.is_none().then(|| instance.label.clone()), project, c.archived.then(|| tr("archivé", "archived").into())];
         rows.push(ChatRow {
             header: "".into(),
             index: i as i32,
@@ -658,14 +682,15 @@ fn one_line(s: &str) -> String {
 
 /// Période du chat et date courte : l'heure pour aujourd'hui et hier, le jour ensuite.
 fn when(ms: i64, now: DateTime<Local>) -> (&'static str, String) {
-    let Some(t) = Local.timestamp_millis_opt(ms).single().filter(|_| ms > 0) else { return ("Sans date", String::new()) };
+    let Some(t) = Local.timestamp_millis_opt(ms).single().filter(|_| ms > 0) else { return (tr("Sans date", "No date"), String::new()) };
+    let day = tr("%d/%m", "%b %-d");
     match (now.date_naive() - t.date_naive()).num_days() {
-        ..=0 => ("Aujourd'hui", t.format("%H:%M").to_string()),
-        1 => ("Hier", t.format("%H:%M").to_string()),
-        2..=6 => ("7 derniers jours", t.format("%d/%m").to_string()),
-        7..=30 => ("30 derniers jours", t.format("%d/%m").to_string()),
-        _ if t.year() == now.year() => ("Plus ancien", t.format("%d/%m").to_string()),
-        _ => ("Plus ancien", t.format("%d/%m/%y").to_string()),
+        ..=0 => (tr("Aujourd'hui", "Today"), t.format("%H:%M").to_string()),
+        1 => (tr("Hier", "Yesterday"), t.format("%H:%M").to_string()),
+        2..=6 => (tr("7 derniers jours", "Last 7 days"), t.format(day).to_string()),
+        7..=30 => (tr("30 derniers jours", "Last 30 days"), t.format(day).to_string()),
+        _ if t.year() == now.year() => (tr("Plus ancien", "Older"), t.format(day).to_string()),
+        _ => (tr("Plus ancien", "Older"), t.format(tr("%d/%m/%y", "%b %-d, %Y")).to_string()),
     }
 }
 
@@ -699,7 +724,7 @@ fn open_chat(app: &App, s: &State) {
                         });
                     }
                 }
-                Err(e) => toast(&app, &format!("Lecture impossible : {e}"), None),
+                Err(e) => toast(&app, &say!("Lecture impossible : {e}", "Could not read this chat: {e}"), None),
             }
         });
     });
@@ -707,9 +732,9 @@ fn open_chat(app: &App, s: &State) {
 
 fn chat_meta(s: &State, chat: &Chat) -> String {
     let size = match chat.size {
-        0 => "conversation introuvable".into(),
-        n if n < 1 << 20 => format!("{} Ko", (n >> 10).max(1)),
-        n => format!("{} Mo", n >> 20),
+        0 => tr("conversation introuvable", "conversation not found").into(),
+        n if n < 1 << 20 => say!("{} Ko", "{} KB", (n >> 10).max(1)),
+        n => say!("{} Mo", "{} MB", n >> 20),
     };
     format!("{}  –  {size}", s.lib.instances[chat.instance].label)
 }
@@ -740,9 +765,9 @@ fn start_export(app: &App, state: &Shared, format: Format) {
             match result {
                 Ok(path) => {
                     let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-                    toast(&app, &format!("Exporté : {name}"), Some(path));
+                    toast(&app, &say!("Exporté : {name}", "Exported: {name}"), Some(path));
                 }
-                Err(e) => toast(&app, &format!("Export impossible : {e}"), None),
+                Err(e) => toast(&app, &say!("Export impossible : {e}", "Could not export: {e}"), None),
             }
         });
     });
@@ -761,4 +786,23 @@ fn toast(app: &App, text: &str, exported: Option<PathBuf>) {
             }
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    /// Un texte ajouté à l'interface sans son anglais fait échouer les tests.
+    #[test]
+    fn chaque_texte_existe_en_anglais() {
+        const SAME: [&str; 8] = ["Ruche", "Ruche ", "Markdown", "Zip", "Menu", "Version ", "Français", "English"];
+        for (file, ui) in [("app", include_str!("../ui/app.slint")), ("widgets", include_str!("../ui/widgets.slint"))] {
+            for (n, line) in ui.lines().enumerate() {
+                for (i, piece) in line.split('"').enumerate().filter(|(i, _)| i % 2 == 1) {
+                    let before = line.split('"').nth(i - 1).unwrap_or_default().trim_end();
+                    let known = SAME.contains(&piece) || piece.contains(".altplus.dev") || before.ends_with("Lang.t(") || before == ",";
+                    let shown = piece.starts_with(char::is_uppercase) || !piece.is_ascii();
+                    assert!(known || !shown, "{file}.slint:{} : « {piece} » n'a pas d'anglais", n + 1);
+                }
+            }
+        }
+    }
 }

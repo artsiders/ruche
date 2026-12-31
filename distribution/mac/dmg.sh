@@ -19,6 +19,10 @@ for t in 16 32 128 256 512; do
 done
 iconutil -c icns "$work/ruche.iconset" -o "$app/Contents/Resources/ruche.icns"
 cp LICENSE "$app/Contents/Resources/"
+# Les deux langues de l'app : macOS y accorde aussi ses propres fenêtres, comme le choix d'un dossier.
+mkdir "$app/Contents/Resources/en.lproj" "$app/Contents/Resources/fr.lproj"
+echo '"CFBundleName" = "Ruche";' > "$app/Contents/Resources/en.lproj/InfoPlist.strings"
+echo "\"NSAppleEventsUsageDescription\" = \"Ruche s'en sert pour montrer la fenêtre du compte Claude que tu choisis.\";" > "$app/Contents/Resources/fr.lproj/InfoPlist.strings"
 python3 distribution/licences.py aarch64-apple-darwin > "$app/Contents/Resources/LICENCES-TIERCES.txt"
 # Signature locale, gratuite : sans elle, un Mac Apple refuse de lancer le programme.
 codesign --force --sign - "$app"

@@ -1,5 +1,6 @@
 //! Liste des instances de Claude Desktop.
 
+use crate::lang::tr;
 use crate::settings::write_atomic;
 use crate::{fold, platform};
 use std::io;
@@ -86,7 +87,7 @@ pub fn create(label: &str, initials: &str, (r, g, b): (u8, u8, u8)) -> io::Resul
     let clean = |s: &str| s.replace(['|', '\n', '\r'], " ").trim().to_owned();
     let label = clean(label);
     if label.is_empty() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "Donne un nom à l'instance"));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, tr("Donne un nom à l'instance", "Give the instance a name")));
     }
     adopt()?;
     let home = platform::home();

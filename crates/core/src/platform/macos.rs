@@ -2,6 +2,8 @@
 //!
 //! Sur Mac, Claude accepte `--user-data-dir`, mais n'empêche pas d'ouvrir deux fois le même compte,
 //! et ne laisse aucun fichier disant qu'il tourne : Ruche lit la commande des programmes ouverts.
+use crate::lang::tr;
+use crate::say;
 use crate::Instance;
 use block2::RcBlock;
 use objc2_app_kit::{NSApplicationActivationOptions, NSApplicationWillTerminateNotification, NSRunningApplication};
@@ -115,7 +117,7 @@ fn claude_app() -> io::Result<PathBuf> {
         .lines()
         .map(PathBuf::from)
         .find(|p| p.is_dir())
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Claude Desktop n'est pas installé"))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, tr("Claude Desktop n'est pas installé", "Claude Desktop is not installed")))
 }
 
 /// Ouverture en cours : deux clics rapprochés ne doivent pas ouvrir le compte deux fois.
@@ -197,7 +199,7 @@ pub fn close(instance: &Instance) -> io::Result<()> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err(io::Error::other(format!("« {} » ne s'est pas fermée", instance.label)))
+    Err(io::Error::other(say!("« {} » ne s'est pas fermée", "“{}” did not close", instance.label)))
 }
 
 /// Pas de raccourci par compte sur Mac : ils s'ouvrent depuis Ruche.
@@ -227,7 +229,7 @@ pub fn schedule_backups(hours: u32) -> io::Result<()> {
     let exe = std::env::current_exe()?;
     // Ouverte sans avoir été rangée, l'app tourne depuis un dossier que macOS efface ensuite.
     if exe.components().any(|c| c.as_os_str() == "AppTranslocation") || exe.starts_with("/Volumes") {
-        return Err(io::Error::other("Range d'abord Ruche dans le dossier Applications, puis rouvre-la"));
+        return Err(io::Error::other(tr("Range d'abord Ruche dans le dossier Applications, puis rouvre-la", "Move Ruche to the Applications folder first, then reopen it")));
     }
     let exe = exe.to_string_lossy().replace('&', "&amp;").replace('<', "&lt;");
     let text = format!(
@@ -291,6 +293,11 @@ pub fn before_quit(finish: fn()) {
         )
     };
     std::mem::forget(observer); // utile jusqu'à la fin du programme
+}
+
+/// Première langue choisie dans Réglages Système, comme `fr-FR`.
+pub fn language() -> Option<String> {
+    objc2_foundation::NSLocale::preferredLanguages().firstObject().map(|l| l.to_string())
 }
 
 pub fn open_path(path: &Path) -> io::Result<()> {

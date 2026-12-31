@@ -13,7 +13,7 @@ mod imp;
 mod imp;
 
 pub use imp::{
-    can_manage, choose_folder, claude_data_dir, close, config_dir, has_tray, is_running, launch, open_path, register, schedule_backups,
+    can_manage, choose_folder, claude_data_dir, close, config_dir, has_tray, is_running, language, launch, open_path, register, schedule_backups,
     set_tray, sync,
 };
 #[cfg(target_os = "linux")]

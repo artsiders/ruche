@@ -1,3 +1,5 @@
+use crate::lang::tr;
+use crate::say;
 use crate::settings::write_atomic;
 use crate::{Instance, instances};
 use std::fs;
@@ -53,7 +55,7 @@ fn claude_bin() -> io::Result<PathBuf> {
         .chain(std::env::split_paths(&path))
         .map(|d| d.join("claude-desktop"))
         .find(|p| p.is_file())
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Claude Desktop n'est pas installé"))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, tr("Claude Desktop n'est pas installé", "Claude Desktop is not installed")))
 }
 
 /// Commande qui ouvre l'instance. Si elle l'est déjà, Chromium transmet à la fenêtre existante.
@@ -113,7 +115,7 @@ pub fn close(instance: &Instance) -> io::Result<()> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err(io::Error::other(format!("« {} » ne s'est pas fermée", instance.label)))
+    Err(io::Error::other(say!("« {} » ne s'est pas fermée", "“{}” did not close", instance.label)))
 }
 
 // ------------------------------------------------------------------ raccourcis du système
@@ -173,18 +175,25 @@ fn write_shortcut(i: &Instance) -> io::Result<()> {
     let label = i.label.replace('\\', "\\\\");
     let path = program("ruche").display().to_string();
     let entry = format!(
-        "[Desktop Entry]\nType=Application\nName={label}\nGenericName=Assistant IA\n\
-         Comment=Claude Desktop, instance gérée par Ruche\nKeywords=AI;Claude;Chat;Code;{id};\n\
+        "[Desktop Entry]\nType=Application\nName={label}\nGenericName={generic}\n\
+         Comment={comment}\nKeywords=AI;Claude;Chat;Code;{id};\n\
          Exec={run} launch {id} %U\nTryExec={path}\nIcon={name}\nStartupNotify=true\nStartupWMClass={class}\n\
          SingleMainWindow=true\nCategories=Utility;Development;\nActions=NewChat;NewCode;Continue;Backup;Hub;\n\n\
-         [Desktop Action NewChat]\nName=Nouvelle conversation\n\
+         [Desktop Action NewChat]\nName={chat}\n\
          Exec={run} launch {id} \"claude://claude.ai/new?surface=chat&source=desktop_action\"\n\n\
-         [Desktop Action NewCode]\nName=Nouvelle session Claude Code\n\
+         [Desktop Action NewCode]\nName={code}\n\
          Exec={run} launch {id} \"claude://code/new?source=desktop_action\"\n\n\
-         [Desktop Action Continue]\nName=Reprendre la dernière session\n\
+         [Desktop Action Continue]\nName={resume}\n\
          Exec={run} launch {id} \"claude://code/continue?session=last&source=desktop_action\"\n\n\
-         [Desktop Action Backup]\nName=Sauvegarder cette instance\nExec={run} backup {id}\n\n\
-         [Desktop Action Hub]\nName=Ouvrir Ruche\nExec={run}\n"
+         [Desktop Action Backup]\nName={save}\nExec={run} backup {id}\n\n\
+         [Desktop Action Hub]\nName={open}\nExec={run}\n",
+        generic = tr("Assistant IA", "AI assistant"),
+        comment = tr("Claude Desktop, instance gérée par Ruche", "Claude Desktop, instance managed by Ruche"),
+        chat = tr("Nouvelle conversation", "New chat"),
+        code = tr("Nouvelle session Claude Code", "New Claude Code session"),
+        resume = tr("Reprendre la dernière session", "Resume last session"),
+        save = tr("Sauvegarder cette instance", "Back up this instance"),
+        open = tr("Ouvrir Ruche", "Open Ruche"),
     );
     write_atomic(&file, entry.as_bytes())
 }
@@ -222,10 +231,13 @@ pub fn install() -> io::Result<()> {
     let (file, _) = shortcut(None);
     let run = quoted(&program("ruche"));
     let entry = format!(
-        "[Desktop Entry]\nType=Application\nName=Ruche\nComment=Instances et chats Claude au même endroit\n\
+        "[Desktop Entry]\nType=Application\nName=Ruche\nComment={comment}\n\
          Exec={run}\nIcon=ruche\nStartupNotify=true\nCategories=Utility;\nActions=New;BackupAll;\n\n\
-         [Desktop Action New]\nName=Nouvelle instance\nExec={run} --new\n\n\
-         [Desktop Action BackupAll]\nName=Sauvegarder toutes les instances\nExec={run} backup\n"
+         [Desktop Action New]\nName={new}\nExec={run} --new\n\n\
+         [Desktop Action BackupAll]\nName={save}\nExec={run} backup\n",
+        comment = tr("Instances et chats Claude au même endroit", "Claude instances and chats in one place"),
+        new = tr("Nouvelle instance", "New instance"),
+        save = tr("Sauvegarder toutes les instances", "Back up all instances"),
     );
     write_atomic(&file, entry.as_bytes())?;
     refresh_menus();
@@ -300,7 +312,7 @@ pub fn schedule_backups(hours: u32) -> io::Result<()> {
 
 fn systemctl(args: &[&str]) -> io::Result<()> {
     let out = Command::new("systemctl").arg("--user").args(args).stdin(Stdio::null()).output();
-    let out = out.map_err(|_| io::Error::other("Les sauvegardes automatiques ont besoin de systemd, absent de ce Linux"))?;
+    let out = out.map_err(|_| io::Error::other(tr("Les sauvegardes automatiques ont besoin de systemd, absent de ce Linux", "Automatic backups need systemd, which this Linux does not have")))?;
     if out.status.success() {
         return Ok(());
     }
@@ -335,9 +347,14 @@ pub fn choose_folder(from: &Path) -> io::Result<Option<PathBuf>> {
         }
         other => other,
     }
-    .map_err(|_| io::Error::other("Installe zenity pour choisir un dossier"))?;
+    .map_err(|_| io::Error::other(tr("Installe zenity pour choisir un dossier", "Install zenity to choose a folder")))?;
     let path = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim_end_matches('\n'));
     Ok((out.status.success() && path.is_dir()).then_some(path))
+}
+
+/// Langue de la session, comme `fr_FR.UTF-8`.
+pub fn language() -> Option<String> {
+    ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty())
 }
 
 pub fn open_path(path: &Path) -> io::Result<()> {

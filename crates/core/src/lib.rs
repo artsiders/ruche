@@ -6,6 +6,7 @@ pub mod backup;
 pub mod chats;
 pub mod export;
 pub mod instances;
+pub mod lang;
 pub mod platform;
 pub mod settings;
 pub mod transcript;

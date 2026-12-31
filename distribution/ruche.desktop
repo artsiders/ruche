@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Ruche
-Comment=Instances et chats Claude au même endroit
+Comment=Claude instances and chats in one place
+Comment[fr]=Instances et chats Claude au même endroit
 Exec=/usr/bin/ruche
 Icon=ruche
 StartupNotify=true
@@ -9,9 +10,11 @@ Categories=Utility;
 Actions=New;BackupAll;
 
 [Desktop Action New]
-Name=Nouvelle instance
+Name=New instance
+Name[fr]=Nouvelle instance
 Exec=/usr/bin/ruche --new
 
 [Desktop Action BackupAll]
-Name=Sauvegarder toutes les instances
+Name=Back up all instances
+Name[fr]=Sauvegarder toutes les instances
 Exec=/usr/bin/ruche backup

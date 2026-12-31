@@ -1,6 +1,7 @@
 use ksni::blocking::TrayMethods;
 use ksni::menu::{MenuItem, StandardItem};
-use ruche_core::{Instance, Settings, instances, platform};
+use ruche_core::lang::{self, tr};
+use ruche_core::{Instance, Settings, instances, platform, say};
 use std::fs::File;
 use std::io::Write;
 use std::os::unix::net::UnixStream;
@@ -59,7 +60,7 @@ impl ksni::Tray for Hub {
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
             title: "Ruche".into(),
-            description: format!("{} instance(s) ouverte(s)", self.open_count()),
+            description: say!("{} instance(s) ouverte(s)", "{} instance(s) open", self.open_count()),
             ..Default::default()
         }
     }
@@ -69,26 +70,26 @@ impl ksni::Tray for Hub {
     fn menu(&self) -> Vec<MenuItem<Self>> {
         let mut menu = vec![
             StandardItem {
-                label: format!("{} instance(s), {} ouverte(s)", self.instances.len(), self.open_count()),
+                label: say!("{} instance(s), {} ouverte(s)", "{} instance(s), {} open", self.instances.len(), self.open_count()),
                 enabled: false,
                 ..Default::default()
             }
             .into(),
         ];
         for (inst, open) in &self.instances {
-            let label = format!("{}{}", inst.label, if *open { "   (ouverte)" } else { "" });
+            let label = format!("{}{}", inst.label, if *open { tr("   (ouverte)", "   (open)") } else { "" });
             let inst = inst.clone();
             menu.push(item(&label, move |_| drop(platform::launch(&inst, None))));
         }
         menu.push(MenuItem::Separator);
-        menu.push(item("Ouvrir Ruche", |token| window(&[], token)));
+        menu.push(item(tr("Ouvrir Ruche", "Open Ruche"), |token| window(&[], token)));
         if platform::can_manage() {
-            menu.push(item("Nouvelle instance…", |token| window(&["--new"], token)));
+            menu.push(item(tr("Nouvelle instance…", "New instance…"), |token| window(&["--new"], token)));
             // Programme à part : il finit même si l'icône est quittée.
-            menu.push(item("Sauvegarder toutes les instances", |token| window(&["backup"], token)));
+            menu.push(item(tr("Sauvegarder toutes les instances", "Back up all instances"), |token| window(&["backup"], token)));
         }
         menu.push(MenuItem::Separator);
-        menu.push(item("Quitter Ruche", |_| {
+        menu.push(item(tr("Quitter Ruche", "Quit Ruche"), |_| {
             // Ferme aussi la fenêtre. Les instances Claude restent ouvertes.
             if let Ok(mut window) = UnixStream::connect(platform::runtime_dir().join("ruche.sock")) {
                 let _ = window.write_all(b"quit\n");
@@ -105,16 +106,24 @@ pub fn run() {
     if lock.as_ref().is_ok_and(|f| f.try_lock().is_err()) {
         return;
     }
+    let mut language = Settings::load().language;
+    lang::set(language);
     let mut current = scan();
     // Au démarrage de la session, la barre peut arriver après nous.
     let handle = match (Hub { instances: current.clone() }).assume_sni_available(true).spawn() {
         Ok(h) => h,
-        Err(e) => return eprintln!("Icône système indisponible : {e}"),
+        Err(e) => return eprintln!("{}", say!("Icône système indisponible : {e}", "Tray icon unavailable: {e}")),
     };
     while !handle.is_stopped() {
         std::thread::sleep(Duration::from_secs(5));
-        if !Settings::load().tray {
+        let settings = Settings::load();
+        if !settings.tray {
             return; // retirée depuis les paramètres
+        }
+        if settings.language != language {
+            language = settings.language;
+            lang::set(language);
+            handle.update(|_| {});
         }
         let now = scan();
         if now != current {

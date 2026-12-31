@@ -1,5 +1,6 @@
 //! Export en Markdown ou en archive zip. N'écrase jamais un fichier existant.
 
+use crate::lang::tr;
 use crate::transcript::{self, Item, Role};
 use crate::{Chat, Library, fold};
 use chrono::{DateTime, Local, TimeZone};
@@ -21,7 +22,7 @@ pub enum Format {
 /// Exporte dans `dest` et renvoie le fichier créé (un dossier pour plusieurs Markdown).
 pub fn export(lib: &Library, chats: &[&Chat], format: Format, dest: &Path) -> io::Result<PathBuf> {
     let base = match chats {
-        [] => return Err(io::Error::other("aucun chat sélectionné")),
+        [] => return Err(io::Error::other(tr("aucun chat sélectionné", "no chat selected"))),
         [one] => slug(&one.title),
         _ => format!("chats-{}", Local::now().format("%Y-%m-%d-%Hh%M")),
     };
@@ -110,28 +111,28 @@ fn add_dir(zip: &mut Zip, dir: &Path, name: &str, opts: SimpleFileOptions) -> io
 
 fn markdown(lib: &Library, chat: &Chat, w: &mut impl Write) -> io::Result<()> {
     writeln!(w, "# {}\n", chat.title)?;
-    writeln!(w, "- Instance : {}", lib.instances[chat.instance].label)?;
+    writeln!(w, "{} {}", tr("- Instance :", "- Instance:"), lib.instances[chat.instance].label)?;
     if let Some(d) = &chat.folder {
-        writeln!(w, "- Dossier : `{}`", d.display())?;
+        writeln!(w, "{} `{}`", tr("- Dossier :", "- Folder:"), d.display())?;
     }
     if let Some(t) = Local.timestamp_millis_opt(chat.last_activity).single() {
-        writeln!(w, "- Dernière activité : {}", t.format("%d/%m/%Y %H:%M"))?;
+        writeln!(w, "{} {}", tr("- Dernière activité :", "- Last activity:"), t.format(date_time()))?;
     }
     if chat.transcripts.is_empty() {
-        writeln!(w, "\n_La conversation est introuvable sur cet ordinateur._")?;
+        writeln!(w, "\n_{}_", tr("La conversation est introuvable sur cet ordinateur.", "The conversation was not found on this computer."))?;
     }
     let mut last = None;
     transcript::for_each(&chat.transcripts, |event| {
         if last != Some(event.role) {
             last = Some(event.role);
-            let who = if event.role == Role::User { "Toi" } else { "Claude" };
+            let who = if event.role == Role::User { tr("Toi", "You") } else { "Claude" };
             writeln!(w, "\n---\n\n## {who} · {}", local_time(&event.timestamp))?;
         }
         for item in &event.items {
             match item {
                 Item::Text(t) => writeln!(w, "\n{t}")?,
-                Item::Image => writeln!(w, "\n*[image jointe]*")?,
-                Item::Compacted => writeln!(w, "\n*[Claude a résumé le début de la conversation ici]*")?,
+                Item::Image => writeln!(w, "\n*[{}]*", tr("image jointe", "attached image"))?,
+                Item::Compacted => writeln!(w, "\n*[{}]*", tr("Claude a résumé le début de la conversation ici", "Claude summarized the start of the conversation here"))?,
                 Item::Tool { name, detail } => {
                     let detail = detail.lines().next().unwrap_or_default();
                     writeln!(w, "\n> `{name}` {detail}")?
@@ -142,9 +143,13 @@ fn markdown(lib: &Library, chat: &Chat, w: &mut impl Write) -> io::Result<()> {
     })
 }
 
+fn date_time() -> &'static str {
+    tr("%d/%m/%Y %H:%M", "%b %-d, %Y %H:%M")
+}
+
 pub fn local_time(iso: &str) -> String {
     DateTime::parse_from_rfc3339(iso)
-        .map(|t| t.with_timezone(&Local).format("%d/%m/%Y %H:%M").to_string())
+        .map(|t| t.with_timezone(&Local).format(date_time()).to_string())
         .unwrap_or_default()
 }
 

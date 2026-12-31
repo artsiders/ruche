@@ -1,4 +1,6 @@
 //! Vérifié avec le vrai Claude Desktop par `distribution/windows/essai.ps1`.
+use crate::lang::tr;
+use crate::say;
 use crate::Instance;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
@@ -65,7 +67,7 @@ fn claude_exe() -> io::Result<PathBuf> {
         .into_iter()
         // Le premier est un alias de Windows : il existe, mais ne se lit pas comme un fichier.
         .find(|p| p.symlink_metadata().is_ok())
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Claude Desktop n'est pas installé, ou pas à jour"))
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, tr("Claude Desktop n'est pas installé, ou pas à jour", "Claude Desktop is not installed, or not up to date")))
 }
 
 /// Ouvre l'instance ou la met au premier plan, avec un lien `claude://` éventuel.
@@ -121,7 +123,7 @@ pub fn close(instance: &Instance) -> io::Result<()> {
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err(io::Error::other(format!("« {} » ne s'est pas fermée", instance.label)))
+    Err(io::Error::other(say!("« {} » ne s'est pas fermée", "“{}” did not close", instance.label)))
 }
 
 /// Pas encore de raccourci par compte sous Windows : ils s'ouvrent depuis Ruche.
@@ -193,7 +195,7 @@ fn schtasks(args: &[&str]) -> io::Result<()> {
     if out.status.success() {
         return Ok(());
     }
-    Err(io::Error::other(format!("Planificateur de tâches : {}", String::from_utf8_lossy(&out.stderr).trim())))
+    Err(io::Error::other(say!("Planificateur de tâches : {}", "Task Scheduler: {}", String::from_utf8_lossy(&out.stderr).trim())))
 }
 
 // ------------------------------------------------------------------ divers
@@ -201,6 +203,13 @@ fn schtasks(args: &[&str]) -> io::Result<()> {
 /// Fenêtre de choix de Windows. `None` si la personne annule.
 pub fn choose_folder(from: &Path) -> io::Result<Option<PathBuf>> {
     Ok(rfd::FileDialog::new().set_directory(from).pick_folder())
+}
+
+/// Langue d'affichage de Windows ; seul le français compte ici.
+pub fn language() -> Option<String> {
+    // SAFETY: simple lecture d'un réglage, sans paramètre.
+    let id = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
+    Some(if id & 0x3FF == 0x0C { "fr" } else { "en" }.into())
 }
 
 pub fn open_path(path: &Path) -> io::Result<()> {

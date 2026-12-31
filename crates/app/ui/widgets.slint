@@ -1,4 +1,4 @@
-import { Theme, Tip } from "theme.slint";
+import { Lang, Theme, Tip } from "theme.slint";
 
 export component Icon inherits Image {
     in property <color> tint: Theme.muted;
@@ -163,7 +163,7 @@ export component Check inherits Rectangle {
     out property <bool> has-hover: ta.has-hover;
     callback toggled;
     accessible-role: checkbox;
-    accessible-label: "Sélectionner";
+    accessible-label: Lang.t("Sélectionner", "Select");
     accessible-checkable: true;
     accessible-checked: checked;
     accessible-action-default => { toggled(); }
@@ -240,7 +240,7 @@ export component Field inherits Rectangle {
         height: 28px;
         icon: @image-url("icons/close.svg");
         icon-size: 14px;
-        label: "Effacer";
+        label: Lang.t("Effacer", "Clear");
         clicked => { input.text = ""; root.edited(); input.focus(); }
     }
 }

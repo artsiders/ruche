@@ -5,6 +5,7 @@
 //! `<sauvegardes>/ruche/chunks/ab/<sha256>.gz` et `<sauvegardes>/ruche/snapshots/<instance>/<date>_<type>.jsonl.gz`.
 //! `restaurer.py`, posé à côté, relit tout cela sans Ruche.
 
+use crate::say;
 use crate::{Instance, Settings, platform};
 use chrono::{Datelike, Local, NaiveDateTime};
 use flate2::{Compression, read::MultiGzDecoder, write::GzEncoder};
@@ -120,7 +121,7 @@ pub fn list() -> Vec<Snapshot> {
 /// Une sauvegarde de sécurité est prise avant. Renvoie le nombre de fichiers remis.
 pub fn restore(instance: &Instance, snapshot: &Snapshot) -> io::Result<usize> {
     if instance.is_running() {
-        return Err(io::Error::other(format!("Ferme d'abord « {} »", instance.label)));
+        return Err(io::Error::other(say!("Ferme d'abord « {} »", "Close “{}” first", instance.label)));
     }
     let mut store = Store::open(&store_dir())?;
     store.snapshot(instance, Kind::Before, &mut Report::default())?;
@@ -352,7 +353,7 @@ impl Store {
             data.clear();
             MultiGzDecoder::new(File::open(chunk_path(&self.dir, hash))?).read_to_end(&mut data)?;
             if hex(&Sha256::digest(&data)) != *hash {
-                return Err(io::Error::other(format!("morceau abîmé dans la sauvegarde ({})", e.path)));
+                return Err(io::Error::other(say!("morceau abîmé dans la sauvegarde ({})", "damaged piece in the backup ({})", e.path)));
             }
             out.write_all(&data)?;
         }
